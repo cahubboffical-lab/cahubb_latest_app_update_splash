@@ -16,6 +16,10 @@ class EmailLogin extends LoginSystem {
               email: payloadData.email,
               password: payloadData.password,
             );
+        final signupName = payloadData.name?.trim();
+        if (signupName != null && signupName.isNotEmpty) {
+          await userCredential.user?.updateDisplayName(signupName);
+        }
         emit(MSuccess());
       } else {
         userCredential = await FirebaseAuth.instance.signInWithEmailAndPassword(

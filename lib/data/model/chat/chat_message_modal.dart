@@ -9,16 +9,17 @@ class ChatMessageModal {
   String? createdAt;
   String? updatedAt;
 
-  ChatMessageModal(
-      {this.id,
-      this.senderId,
-      this.receiverId,
-      this.itemId,
-      this.message,
-      this.file,
-      this.audio,
-      this.createdAt,
-      this.updatedAt});
+  ChatMessageModal({
+    this.id,
+    this.senderId,
+    this.receiverId,
+    this.itemId,
+    this.message,
+    this.file,
+    this.audio,
+    this.createdAt,
+    this.updatedAt,
+  });
 
   ChatMessageModal.fromJson(Map<String, dynamic> json) {
     id = json['id'];

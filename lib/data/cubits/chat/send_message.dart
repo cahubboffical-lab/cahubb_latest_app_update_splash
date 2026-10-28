@@ -14,28 +14,25 @@ class SendMessageInProgress extends SendMessageState {}
 class SendMessageSuccess extends SendMessageState {
   final int messageId;
 
-  SendMessageSuccess({
-    required this.messageId,
-  });
+  SendMessageSuccess({required this.messageId});
 }
 
 class SendMessageFailed extends SendMessageState {
   final dynamic error;
 
-  SendMessageFailed(
-    this.error,
-  );
+  SendMessageFailed(this.error);
 }
 
 class SendMessageCubit extends Cubit<SendMessageState> {
   SendMessageCubit() : super(SendMessageInitial());
   final ChatRepository _chatRepostiory = ChatRepository();
 
-  void send(
-      {required int itemOfferId,
-      required String message,
-      dynamic audio,
-      dynamic attachment}) async {
+  void send({
+    required int itemOfferId,
+    required String message,
+    dynamic audio,
+    dynamic attachment,
+  }) async {
     try {
       emit(SendMessageInProgress());
       MultipartFile? audioFile;
@@ -53,10 +50,11 @@ class SendMessageCubit extends Cubit<SendMessageState> {
       }
 
       var result = await _chatRepostiory.sendMessageApi(
-          message: message,
-          itemOfferId: itemOfferId,
-          attachment: attachmentFile,
-          audio: audioFile);
+        message: message,
+        itemOfferId: itemOfferId,
+        attachment: attachmentFile,
+        audio: audioFile,
+      );
 
       emit(SendMessageSuccess(messageId: result['data']['id']));
     } catch (e) {

@@ -1,4 +1,4 @@
-﻿import 'package:eClassify/data/repositories/review/add_item_review_repository.dart';
+import 'package:eClassify/data/repositories/review/add_item_review_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 abstract class AddItemReviewState {}
@@ -23,18 +23,20 @@ class AddItemReviewCubit extends Cubit<AddItemReviewState> {
   AddItemReviewCubit() : super(AddItemReviewInitial());
   AddItemReviewRepository repository = AddItemReviewRepository();
 
-  void addItemReview(
-      {required int itemId,
-      required int rating,
-      required String review}) async {
+  void addItemReview({
+    required int itemId,
+    required int rating,
+    required String review,
+  }) async {
     emit(AddItemReviewInProgress());
 
     repository
         .addItemReview(itemId: itemId, rating: rating, review: review)
         .then((value) {
-      emit(AddItemReviewInSuccess(value['message']));
-    }).catchError((e) {
-      emit(AddItemReviewFailure(e.toString()));
-    });
+          emit(AddItemReviewInSuccess(value['message']));
+        })
+        .catchError((e) {
+          emit(AddItemReviewFailure(e.toString()));
+        });
   }
 }

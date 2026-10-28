@@ -18,12 +18,13 @@ class FetchJobApplicationSuccess extends FetchJobApplicationState {
   final bool hasError;
   final List<JobApplication> applications;
 
-  FetchJobApplicationSuccess(
-      {required this.total,
-      required this.page,
-      required this.isLoadingMore,
-      required this.hasError,
-      required this.applications});
+  FetchJobApplicationSuccess({
+    required this.total,
+    required this.page,
+    required this.isLoadingMore,
+    required this.hasError,
+    required this.applications,
+  });
 
   FetchJobApplicationSuccess copyWith({
     int? total,
@@ -52,22 +53,27 @@ class FetchJobApplicationCubit extends Cubit<FetchJobApplicationState> {
   FetchJobApplicationCubit() : super(FetchJobApplicationInitial());
   final JobRepository _jobRepository = JobRepository();
 
-  void fetchApplications(
-      {required int itemId, required bool isMyJobApplications}) async {
+  void fetchApplications({
+    required int itemId,
+    required bool isMyJobApplications,
+  }) async {
     try {
       emit(FetchJobApplicationInProgress());
-      DataOutput<JobApplication> result =
-          await _jobRepository.fetchApplications(
-              page: 1,
-              itemId: itemId,
-              isMyJobApplications: isMyJobApplications);
-      emit(FetchJobApplicationSuccess(
-        hasError: false,
-        isLoadingMore: false,
-        page: 1,
-        applications: result.modelList,
-        total: result.total,
-      ));
+      DataOutput<JobApplication> result = await _jobRepository
+          .fetchApplications(
+            page: 1,
+            itemId: itemId,
+            isMyJobApplications: isMyJobApplications,
+          );
+      emit(
+        FetchJobApplicationSuccess(
+          hasError: false,
+          isLoadingMore: false,
+          page: 1,
+          applications: result.modelList,
+          total: result.total,
+        ),
+      );
     } catch (e) {
       emit(FetchJobApplicationFailed(e.toString()));
     }
@@ -96,8 +102,11 @@ class FetchJobApplicationCubit extends Cubit<FetchJobApplicationState> {
     final applications = (state as FetchJobApplicationSuccess).applications;
 
     applications.insert(0, item);
-    emit((state as FetchJobApplicationSuccess)
-        .copyWith(applications: applications));
+    emit(
+      (state as FetchJobApplicationSuccess).copyWith(
+        applications: applications,
+      ),
+    );
   }
 
   void edit(JobApplication item) {
@@ -111,27 +120,34 @@ class FetchJobApplicationCubit extends Cubit<FetchJobApplicationState> {
       });
       applications[index] = item;
       if (!isClosed) {
-        emit((state as FetchJobApplicationSuccess)
-            .copyWith(applications: applications));
+        emit(
+          (state as FetchJobApplicationSuccess).copyWith(
+            applications: applications,
+          ),
+        );
       }
     }
   }
 
-  Future<void> fetchMyMoreapplications(
-      {required int itemId, required bool isMyJobApplications}) async {
+  Future<void> fetchMyMoreapplications({
+    required int itemId,
+    required bool isMyJobApplications,
+  }) async {
     try {
       if (state is FetchJobApplicationSuccess) {
         if ((state as FetchJobApplicationSuccess).isLoadingMore) {
           return;
         }
-        emit((state as FetchJobApplicationSuccess)
-            .copyWith(isLoadingMore: true));
+        emit(
+          (state as FetchJobApplicationSuccess).copyWith(isLoadingMore: true),
+        );
 
-        DataOutput<JobApplication> result =
-            await _jobRepository.fetchApplications(
-                page: (state as FetchJobApplicationSuccess).page + 1,
-                itemId: itemId,
-                isMyJobApplications: isMyJobApplications);
+        DataOutput<JobApplication> result = await _jobRepository
+            .fetchApplications(
+              page: (state as FetchJobApplicationSuccess).page + 1,
+              itemId: itemId,
+              isMyJobApplications: isMyJobApplications,
+            );
 
         FetchJobApplicationSuccess myapplicationsState =
             (state as FetchJobApplicationSuccess);

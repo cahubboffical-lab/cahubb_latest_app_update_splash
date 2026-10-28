@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:eClassify/data/cubits/service/car_finance_cubit.dart';
 import 'package:eClassify/data/model/car_model_model.dart';
 import 'package:eClassify/ui/screens/services/car_finance_applicant_screen.dart';
@@ -12,7 +13,6 @@ import 'package:eClassify/utils/helper_utils.dart';
 import 'package:eClassify/utils/ui_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 
 class CarFinanceLandingScreen extends StatelessWidget {
   const CarFinanceLandingScreen({super.key});
@@ -586,7 +586,7 @@ class CarFinanceApplyScreen extends StatelessWidget {
                             ),
                             12.vGap,
                             CustomText(
-                              'Disclaimer: Prices and calculations might vary slightly depending on KIBOR or any other variable rates. Final values can be verified from the selected bank.',
+                              'Disclaimer: Final financing rates and approval may vary by bank and applicant profile.',
                               fontSize: context.font.small,
                               color: context.color.textLightColor,
                               height: 1.55,
@@ -828,54 +828,130 @@ class _BankRatesTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      width: double.infinity,
       decoration: BoxDecoration(
         color: context.color.secondaryColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: context.color.borderColor),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          headingRowHeight: 48,
-          dataRowMinHeight: 72,
-          dataRowMaxHeight: 80,
-          columnSpacing: 28,
-          dividerThickness: 0.6,
-          columns: const [
-            DataColumn(label: Text('Banks')),
-            DataColumn(label: Text('Finance Rate')),
-            DataColumn(label: Text('Insurance Rate')),
-            DataColumn(label: Text('Processing fee')),
-          ],
-          rows: banks
-              .map(
-                (bank) => DataRow(
-                  cells: [
-                    DataCell(
-                      SizedBox(
-                        width: 150,
-                        child: Row(
-                          children: [
-                            _BankBadge(bank: bank),
-                            10.hGap,
-                            Expanded(
-                              child: CustomText(
-                                bank.name,
-                                fontWeight: FontWeight.w700,
-                                maxLines: 2,
-                              ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              color: context.color.primaryColor,
+              child: const Row(
+                children: [
+                  Expanded(
+                    flex: 40,
+                    child: Text(
+                      'Banks',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 20,
+                    child: Text(
+                      'Finance',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 18,
+                    child: Text(
+                      'Insurance',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 22,
+                    child: Text(
+                      'Fee',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ...banks.asMap().entries.map((entry) {
+              final index = entry.key;
+              final bank = entry.value;
+
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  border: index == banks.length - 1
+                      ? null
+                      : Border(
+                          bottom: BorderSide(
+                            color: context.color.borderColor,
+                            width: 0.7,
+                          ),
+                        ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      flex: 40,
+                      child: Row(
+                        children: [
+                          _BankBadge(bank: bank, size: 42),
+                          8.hGap,
+                          Expanded(
+                            child: CustomText(
+                              bank.name,
+                              fontWeight: FontWeight.w700,
+                              fontSize: context.font.small,
+                              maxLines: 2,
                             ),
-                          ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      flex: 20,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${bank.financeRate.toStringAsFixed(2)}%',
+                          textAlign: TextAlign.center,
                         ),
                       ),
                     ),
-                    DataCell(Text('${bank.financeRate.toStringAsFixed(2)}%')),
-                    DataCell(Text('${bank.insuranceRate.toStringAsFixed(2)}%')),
-                    DataCell(Text(_formatCurrency(bank.processingFee))),
+                    Expanded(
+                      flex: 18,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${bank.insuranceRate.toStringAsFixed(2)}%',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 22,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          _formatCurrency(bank.processingFee),
+                          textAlign: TextAlign.right,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-              )
-              .toList(),
+              );
+            }),
+          ],
         ),
       ),
     );
@@ -963,6 +1039,8 @@ class _PlanQuoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final financedAmount = quote.carPrice - quote.downPaymentAmount;
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
@@ -973,37 +1051,98 @@ class _PlanQuoteCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: context.color.borderColor),
         ),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _BankBadge(bank: quote.bank, size: 48),
-            14.hGap,
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CustomText(
+            Row(
+              children: [
+                _BankBadge(bank: quote.bank, size: 50),
+                14.hGap,
+                Expanded(
+                  child: CustomText(
                     quote.bank.name,
                     fontSize: context.font.large,
                     fontWeight: FontWeight.w700,
                   ),
-                  12.vGap,
-                  _PlanRow(
-                    label: 'Monthly Installment',
-                    value: _formatCurrency(quote.monthlyInstallment),
+                ),
+                const Icon(Icons.chevron_right_rounded),
+              ],
+            ),
+            16.vGap,
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: serviceAccentSurface(context),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                children: [
+                  CustomText(
+                    'Estimated Monthly Installment',
+                    color: context.color.textLightColor,
+                    fontSize: context.font.small,
                   ),
-                  8.vGap,
-                  _PlanRow(
-                    label: 'Initial deposit',
-                    value: _formatCurrency(quote.totalInitialDeposit),
+                  5.vGap,
+                  CustomText(
+                    _formatCurrency(quote.monthlyInstallment),
+                    fontSize: 23,
+                    fontWeight: FontWeight.w800,
                   ),
-                  8.vGap,
-                  _PlanRow(
-                    label: 'Processing fee',
-                    value: _formatCurrency(quote.processingFee),
+                  CustomText(
+                    'per month',
+                    color: context.color.textLightColor,
+                    fontSize: context.font.small,
                   ),
                 ],
               ),
+            ),
+            14.vGap,
+            _PlanRow(
+              label: 'Vehicle Price',
+              value: _formatCurrency(quote.carPrice),
+            ),
+            8.vGap,
+            _PlanRow(
+              label: 'Down Payment',
+              value: _formatCurrency(quote.downPaymentAmount),
+            ),
+            8.vGap,
+            _PlanRow(
+              label: 'Amount Financed',
+              value: _formatCurrency(financedAmount),
+            ),
+            8.vGap,
+            _PlanRow(
+              label: 'Finance / Markup Rate',
+              value: '${quote.bank.financeRate.toStringAsFixed(2)}%',
+            ),
+            8.vGap,
+            _PlanRow(
+              label: 'Insurance Rate',
+              value: '${quote.bank.insuranceRate.toStringAsFixed(2)}%',
+            ),
+            8.vGap,
+            _PlanRow(
+              label: 'First Year Insurance',
+              value: _formatCurrency(quote.firstYearInsurance),
+            ),
+            8.vGap,
+            _PlanRow(
+              label: 'Processing Fee',
+              value: _formatCurrency(quote.processingFee),
+            ),
+            const Divider(height: 24),
+            _PlanRow(
+              label: 'Total Initial Payment',
+              value: _formatCurrency(quote.totalInitialDeposit),
+            ),
+            12.vGap,
+            CustomText(
+              'Estimate based on selected car price, down payment, tenure and current bank rates. Final approval and charges remain subject to the bank.',
+              fontSize: context.font.small,
+              color: context.color.textLightColor,
+              height: 1.4,
             ),
           ],
         ),
@@ -1294,33 +1433,55 @@ class _StickyFinanceFooter extends StatelessWidget {
 }
 
 class _BankBadge extends StatelessWidget {
-  const _BankBadge({required this.bank, this.size = 44});
+  const _BankBadge({required this.bank, this.size = 52});
 
   final CarFinanceBank bank;
   final double size;
 
+  String get _initials {
+    final parts = bank.name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+
+    if (parts.isEmpty) return 'B';
+
+    return parts.take(2).map((part) => part[0].toUpperCase()).join();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final initials = bank.name
-        .split(' ')
-        .where((part) => part.isNotEmpty)
-        .take(2)
-        .map((part) => part.characters.first.toUpperCase())
-        .join();
+    final logo = bank.logoUrl?.trim() ?? '';
+
+    Widget fallback() {
+      return Center(
+        child: CustomText(
+          _initials,
+          fontWeight: FontWeight.w700,
+          fontSize: context.font.normal,
+        ),
+      );
+    }
 
     return Container(
       width: size,
       height: size,
+      padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: bank.accentColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: context.color.borderColor),
       ),
-      child: Center(
-        child: CustomText(
-          initials,
-          fontWeight: FontWeight.w800,
-          color: bank.accentColor,
-        ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(7),
+        child: logo.isEmpty
+            ? fallback()
+            : Image.network(
+                logo,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => fallback(),
+              ),
       ),
     );
   }

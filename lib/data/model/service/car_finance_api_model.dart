@@ -62,7 +62,6 @@ class CarFinanceBanksConfig {
     final downPaymentOptions = _parseIntegerList(data['down_payment_options']);
     final fallbackPrice = _parsePositiveInt(data['new_car_fallback_price']);
     final currencyCode = data['currency_code']?.toString().trim() ?? '';
-
     if (banks.isEmpty ||
         tenureOptions.isEmpty ||
         downPaymentOptions.isEmpty ||

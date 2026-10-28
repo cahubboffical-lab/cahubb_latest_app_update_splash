@@ -6,11 +6,12 @@ class YoutubePlayerWidget extends StatefulWidget {
   final VoidCallback onPortrate;
 
   final String videoUrl;
-  const YoutubePlayerWidget(
-      {super.key,
-      required this.videoUrl,
-      required this.onLandscape,
-      required this.onPortrate});
+  const YoutubePlayerWidget({
+    super.key,
+    required this.videoUrl,
+    required this.onLandscape,
+    required this.onPortrate,
+  });
 
   @override
   State<YoutubePlayerWidget> createState() => _YoutubePlayerWidgetState();
@@ -48,19 +49,18 @@ class _YoutubePlayerWidgetState extends State<YoutubePlayerWidget> {
     return getVideoId() != null
         ? SizedBox(
             child: YoutubePlayerBuilder(
-            onEnterFullScreen: () {
-              widget.onLandscape.call();
-            },
-            onExitFullScreen: () {
-              widget.onPortrate.call();
-            },
-            player: YoutubePlayer(
-              controller: controller,
+              onEnterFullScreen: () {
+                widget.onLandscape.call();
+              },
+              onExitFullScreen: () {
+                widget.onPortrate.call();
+              },
+              player: YoutubePlayer(controller: controller),
+              builder: (context, child) {
+                return child;
+              },
             ),
-            builder: (context, child) {
-              return child;
-            },
-          ))
+          )
         : Container();
   }
 }

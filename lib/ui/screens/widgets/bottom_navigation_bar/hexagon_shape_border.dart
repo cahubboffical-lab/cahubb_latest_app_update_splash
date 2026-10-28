@@ -5,9 +5,10 @@ import 'package:flutter/material.dart';
 class HexagonBorderShape extends OutlinedBorder {
   final double cornerRadius;
 
-  const HexagonBorderShape(
-      {this.cornerRadius = 5.0, BorderSide side = BorderSide.none})
-      : super(side: side);
+  const HexagonBorderShape({
+    this.cornerRadius = 5.0,
+    BorderSide side = BorderSide.none,
+  }) : super(side: side);
 
   @override
   OutlinedBorder copyWith({BorderSide? side}) => HexagonBorderShape();

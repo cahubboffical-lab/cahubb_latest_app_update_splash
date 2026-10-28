@@ -275,6 +275,18 @@ class ItemRepository {
     Map<String, dynamic> parameters = {};
     parameters.addAll(itemDetails);
 
+    final videoFilePath = parameters.remove("_video_file_path")?.toString();
+
+    if (videoFilePath != null && videoFilePath.trim().isNotEmpty) {
+      parameters["video"] = await MultipartFile.fromFile(
+        videoFilePath,
+        filename: path.basename(videoFilePath),
+      );
+
+      // Backend stores uploaded video's public URL in video_link.
+      parameters.remove("video_link");
+    }
+
     if (mainImage != null) {
       MultipartFile image = await MultipartFile.fromFile(
         mainImage.path,

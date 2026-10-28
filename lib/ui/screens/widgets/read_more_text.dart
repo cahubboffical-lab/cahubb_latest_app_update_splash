@@ -7,12 +7,13 @@ class ReadMoreText extends StatefulWidget {
   final int? maxVisibleCharectors;
   final TextStyle? style;
   final TextStyle? readMoreButtonStyle;
-  const ReadMoreText(
-      {super.key,
-      required this.text,
-      this.maxVisibleCharectors,
-      this.style,
-      this.readMoreButtonStyle});
+  const ReadMoreText({
+    super.key,
+    required this.text,
+    this.maxVisibleCharectors,
+    this.style,
+    this.readMoreButtonStyle,
+  });
 
   @override
   State<ReadMoreText> createState() => _ReadMoreTextState();
@@ -69,7 +70,8 @@ class _ReadMoreTextState extends State<ReadMoreText> {
 
     final endIndex = textPainter
         .getPositionForOffset(
-            Offset(MediaQuery.of(context).size.width, double.infinity))
+          Offset(MediaQuery.of(context).size.width, double.infinity),
+        )
         .offset;
 
     final truncatedText = text.substring(0, endIndex).trim();

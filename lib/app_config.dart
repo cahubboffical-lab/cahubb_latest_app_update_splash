@@ -6,18 +6,19 @@ class AppConfig {
 
   /// DO NOT ADD "/" AT THE END OF DOMAINS ///
   /// Admin Panel URL
-  static const String hostUrl = "https://admin.cahubb.com";
+  static const String hostUrl = String.fromEnvironment(
+    'API_HOST',
+    defaultValue: 'https://admin.cahubb.com',
+  );
 
   /// Website URL to generate share links
-  static const String shareDomain = "https://admin.cahubb.com";
+  static const String shareDomain = "https://cahubb.com";
 
   /// Default location to be used when App is unable to fetch current location
   static LeafLocation defaultLocation = LeafLocation.global();
 
-
-
-static double defaultLatitude = 30.3753;
-static double defaultLongitude = 69.3451;
+  static double defaultLatitude = 30.3753;
+  static double defaultLongitude = 69.3451;
 
   /// 2-Digit ISO code of Country
   /// Refer to countrycode.org to find out country's 2-Digit ISO code

@@ -57,15 +57,18 @@ class FetchTransactionsCubit extends Cubit<FetchTransactionsState> {
     try {
       emit(FetchTransactionsInProgress());
 
-      DataOutput<TransactionModel> result =
-          await _transactionRepository.fetchTransactions(page: 1);
+      DataOutput<TransactionModel> result = await _transactionRepository
+          .fetchTransactions(page: 1);
 
-      emit(FetchTransactionsSuccess(
+      emit(
+        FetchTransactionsSuccess(
           isLoadingMore: false,
           loadingMoreError: false,
           transactionModel: result.modelList,
           page: 1,
-          total: result.total));
+          total: result.total,
+        ),
+      );
     } catch (e) {
       if (!isClosed) {
         emit(FetchTransactionsFailure(e.toString()));
@@ -80,24 +83,31 @@ class FetchTransactionsCubit extends Cubit<FetchTransactionsState> {
           return;
         }
         emit((state as FetchTransactionsSuccess).copyWith(isLoadingMore: true));
-        DataOutput<TransactionModel> result =
-            await _transactionRepository.fetchTransactions(
-          page: (state as FetchTransactionsSuccess).page + 1,
-        );
+        DataOutput<TransactionModel> result = await _transactionRepository
+            .fetchTransactions(
+              page: (state as FetchTransactionsSuccess).page + 1,
+            );
 
         FetchTransactionsSuccess transactionModelState =
             (state as FetchTransactionsSuccess);
         transactionModelState.transactionModel.addAll(result.modelList);
-        emit(FetchTransactionsSuccess(
+        emit(
+          FetchTransactionsSuccess(
             isLoadingMore: false,
             loadingMoreError: false,
             transactionModel: transactionModelState.transactionModel,
             page: (state as FetchTransactionsSuccess).page + 1,
-            total: result.total));
+            total: result.total,
+          ),
+        );
       }
     } catch (e) {
-      emit((state as FetchTransactionsSuccess)
-          .copyWith(isLoadingMore: false, loadingMoreError: true));
+      emit(
+        (state as FetchTransactionsSuccess).copyWith(
+          isLoadingMore: false,
+          loadingMoreError: true,
+        ),
+      );
     }
   }
 
@@ -114,18 +124,22 @@ class FetchTransactionsCubit extends Cubit<FetchTransactionsState> {
       List<TransactionModel> myTransaction =
           (state as FetchTransactionsSuccess).transactionModel;
 
-      int indexToUpdate =
-          myTransaction.indexWhere((element) => element.id == transactionId);
+      int indexToUpdate = myTransaction.indexWhere(
+        (element) => element.id == transactionId,
+      );
 
       if (indexToUpdate != -1) {
         myTransaction[indexToUpdate].paymentStatus = Constant.statusUnderReview;
-        emit(FetchTransactionsSuccess(
+        emit(
+          FetchTransactionsSuccess(
             isLoadingMore: (state as FetchTransactionsSuccess).isLoadingMore,
             loadingMoreError:
                 (state as FetchTransactionsSuccess).loadingMoreError,
             transactionModel: List.of(myTransaction),
             page: (state as FetchTransactionsSuccess).page,
-            total: (state as FetchTransactionsSuccess).total));
+            total: (state as FetchTransactionsSuccess).total,
+          ),
+        );
       }
     }
   }

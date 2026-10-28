@@ -2879,6 +2879,8 @@ class AdDetailsScreenState extends CloudState<AdDetailsScreen> {
           _makeAnOfferMessageController.clear();
         },
         acceptButtonName: "send".translate(context),
+        acceptButtonColor: context.color.territoryColor,
+        acceptTextColor: Colors.white,
         isAcceptContainerPush: true,
         onAccept: () => Future.value().then((_) {
           if (_offerFormKey.currentState!.validate()) {

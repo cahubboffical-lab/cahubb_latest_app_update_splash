@@ -15,11 +15,27 @@
       },
       "oauth_client": [
         {
+          "client_id": "124116953140-47j5j76oqmjtklnokuck6nr0qpv3qnib.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cahubb.pakistan",
+            "certificate_hash": "f2c148d30f9ccfc7d1441cd5eb64f543a848afc3"
+          }
+        },
+        {
           "client_id": "124116953140-bijekbh7ksrlid7bk3rocl4c9dracfd0.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.cahubb.pakistan",
             "certificate_hash": "1301816268237a7c73d01e89858e3f713ae4fdd3"
+          }
+        },
+        {
+          "client_id": "124116953140-iiivmgsgdsqvg5cfmrfamsoapms1bhlm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cahubb.pakistan",
+            "certificate_hash": "2b496c3448e763edd720f44c4cad6bd177e1eb5c"
           }
         },
         {

@@ -1,4 +1,5 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import 'package:eClassify/data/model/item/item_model.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -215,7 +216,16 @@ class HomeScreenState extends State<HomeScreen>
             ),
             backgroundColor: Colors.transparent,
             actions: [
-              //if (kDebugMode) LogLevelToggler(),
+              IconButton(
+                tooltip: 'Notifications',
+                onPressed: () {
+                  Navigator.pushNamed(context, Routes.notificationPage);
+                },
+                icon: Icon(
+                  Icons.notifications_none_rounded,
+                  color: context.color.textDefaultColor,
+                ),
+              ),
             ],
           ),
           backgroundColor: Colors.transparent,
@@ -238,7 +248,18 @@ class HomeScreenState extends State<HomeScreen>
                       const SliverToBoxAdapter(child: HomeSearchField()),
                       const SliverToBoxAdapter(child: SliderWidget()),
                       const SliverToBoxAdapter(child: CategoryWidgetHome()),
-                      const SliverToBoxAdapter(child: HomeServicesWidget()),
+                      SliverToBoxAdapter(
+                        child: ValueListenableBuilder<int>(
+                          valueListenable: homeQuickFilterIndex,
+                          builder: (context, selectedIndex, child) {
+                            if (selectedIndex != 0) {
+                              return const SizedBox.shrink();
+                            }
+
+                            return const HomeServicesWidget();
+                          },
+                        ),
+                      ),
                       BlocBuilder<FetchHomeScreenCubit, FetchHomeScreenState>(
                         builder: (context, state) {
                           if (state is FetchHomeScreenSuccess) {
@@ -369,35 +390,151 @@ class AllItemsWidget extends StatelessWidget {
 
   final VoidCallback onTapRetry;
 
+  String _normalizeCategory(String value) {
+    return value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+  }
+
+  int? _findRootCategoryId(FetchCategorySuccess state, Set<String> names) {
+    final normalizedNames = names.map(_normalizeCategory).toSet();
+
+    for (final category in state.categories) {
+      final categoryName = _normalizeCategory(category.name ?? '');
+
+      if (normalizedNames.contains(categoryName)) {
+        return category.id;
+      }
+    }
+
+    return null;
+  }
+
+  bool _belongsToRoot(ItemModel item, int? rootId) {
+    if (rootId == null) return false;
+
+    if (item.categoryId == rootId) {
+      return true;
+    }
+
+    final rawIds = item.allCategoryIds ?? '';
+
+    final ids = RegExp(r'\d+')
+        .allMatches(rawIds)
+        .map((match) => int.tryParse(match.group(0) ?? ''))
+        .whereType<int>()
+        .toSet();
+
+    return ids.contains(rootId);
+  }
+
+  List<ItemModel> _filterItems(
+    BuildContext context,
+    List<ItemModel> source,
+    int selectedIndex,
+  ) {
+    final categoryState = context.read<FetchCategoryCubit>().state;
+
+    if (categoryState is! FetchCategorySuccess) {
+      return source;
+    }
+
+    final motorsId = _findRootCategoryId(categoryState, {
+      'Motors',
+      'Vehicles',
+      'Vehicle',
+    });
+
+    final propertyId = _findRootCategoryId(categoryState, {'Property'});
+
+    switch (selectedIndex) {
+      // Motors
+      case 0:
+        return source.where((item) => _belongsToRoot(item, motorsId)).toList();
+
+      // Electronics = everything except Motors + Property
+      case 1:
+        return source
+            .where(
+              (item) =>
+                  !_belongsToRoot(item, motorsId) &&
+                  !_belongsToRoot(item, propertyId),
+            )
+            .toList();
+
+      // Property
+      case 2:
+        return source
+            .where((item) => _belongsToRoot(item, propertyId))
+            .toList();
+
+      default:
+        return source;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<FetchHomeAllItemsCubit, FetchHomeAllItemsState>(
-      builder: (context, state) {
-        if (state is FetchHomeAllItemsSuccess) {
-          final items = state.items.take(4).toList(growable: false);
+    return SliverToBoxAdapter(
+      child: BlocBuilder<FetchHomeAllItemsCubit, FetchHomeAllItemsState>(
+        builder: (context, state) {
+          if (state is FetchHomeAllItemsSuccess) {
+            return ValueListenableBuilder<int>(
+              valueListenable: homeQuickFilterIndex,
+              builder: (context, selectedIndex, child) {
+                final filteredItems = _filterItems(
+                  context,
+                  state.items,
+                  selectedIndex,
+                );
 
-          return SliverStaggeredGrid.countBuilder(
-            crossAxisCount: 2,
-            itemCount: items.length,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return ItemCard(key: ValueKey(item.id!), item: item);
-            },
-            staggeredTileBuilder: (_) => const StaggeredTile.count(1, 1.5),
-          );
-        }
-        if (state is FetchHomeAllItemsFail) {
-          return const SliverToBoxAdapter(child: SizedBox.shrink());
-        }
-        return SliverToBoxAdapter(
-          child: SizedBox(
+                final orderedItems = [...filteredItems]
+                  ..sort((a, b) {
+                    final aFeatured = a.isFeature == true ? 1 : 0;
+                    final bFeatured = b.isFeature == true ? 1 : 0;
+
+                    if (aFeatured != bFeatured) {
+                      return bFeatured.compareTo(aFeatured);
+                    }
+
+                    return 0;
+                  });
+
+                final visibleItems = orderedItems
+                    .take(4)
+                    .toList(growable: false);
+
+                if (visibleItems.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+
+                return StaggeredGridView.countBuilder(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: visibleItems.length,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  itemBuilder: (context, index) {
+                    final item = visibleItems[index];
+
+                    return ItemCard(key: ValueKey(item.id!), item: item);
+                  },
+                  staggeredTileBuilder: (_) =>
+                      const StaggeredTile.count(1, 1.5),
+                );
+              },
+            );
+          }
+
+          if (state is FetchHomeAllItemsFail) {
+            return const SizedBox.shrink();
+          }
+
+          return SizedBox(
             height: 428,
             child: GridView.builder(
               itemCount: 4,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 childAspectRatio: .7,
                 mainAxisSpacing: 12,
@@ -413,12 +550,12 @@ class AllItemsWidget extends StatelessWidget {
                       width: 90,
                       margin: EdgeInsetsDirectional.only(top: 8),
                     ),
-                    const CustomShimmer(
+                    CustomShimmer(
                       height: 14,
                       width: 230,
                       margin: EdgeInsetsDirectional.only(top: 8),
                     ),
-                    const CustomShimmer(
+                    CustomShimmer(
                       height: 14,
                       width: 200,
                       margin: EdgeInsetsDirectional.only(top: 8),
@@ -427,9 +564,9 @@ class AllItemsWidget extends StatelessWidget {
                 );
               },
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

@@ -10,28 +10,34 @@ class ResetPasswordInProgress extends ResetPasswordState {}
 class ResetPasswordSuccess extends ResetPasswordState {}
 
 class ResetPasswordFailure extends ResetPasswordState {
-  final String errorMessage;
-
   ResetPasswordFailure(this.errorMessage);
+
+  final String errorMessage;
 }
 
 class ResetPasswordCubit extends Cubit<ResetPasswordState> {
-  final AuthRepository _authRepository = AuthRepository();
-
   ResetPasswordCubit() : super(ResetPasswordInitial());
 
+  final AuthRepository _authRepository = AuthRepository();
+
   Future<void> resetPassword({
-    required String phoneNumber,
-    required String countryCode,
+    required String mode,
+    required String resetToken,
     required String newPassword,
+    String? email,
+    String? phoneNumber,
+    String? countryCode,
   }) async {
     try {
       emit(ResetPasswordInProgress());
 
-      await _authRepository.resetPassword(
+      await _authRepository.completePasswordReset(
+        type: mode,
+        resetToken: resetToken,
+        newPassword: newPassword,
+        email: email,
         phoneNumber: phoneNumber,
         countryCode: countryCode,
-        newPassword: newPassword,
       );
 
       emit(ResetPasswordSuccess());

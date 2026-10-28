@@ -5,6 +5,7 @@ import 'package:android_intent_plus/android_intent.dart';
 import 'package:android_intent_plus/flag.dart';
 import 'package:eClassify/app/routes.dart';
 import 'package:eClassify/data/cubits/auth/authentication_cubit.dart';
+import 'package:eClassify/data/repositories/auth_repository.dart';
 import 'package:eClassify/ui/theme/theme.dart';
 import 'package:eClassify/utils/app_icon.dart';
 import 'package:eClassify/utils/custom_text.dart';
@@ -17,8 +18,17 @@ import 'package:url_launcher/url_launcher_string.dart';
 
 class EmailVerificationScreen extends StatefulWidget {
   final String email;
+  final String password;
+  final String firebaseUserId;
+  final String? name;
 
-  EmailVerificationScreen({super.key, required this.email});
+  EmailVerificationScreen({
+    super.key,
+    required this.email,
+    required this.password,
+    required this.firebaseUserId,
+    this.name,
+  });
 
   @override
   State<EmailVerificationScreen> createState() =>
@@ -26,8 +36,11 @@ class EmailVerificationScreen extends StatefulWidget {
 }
 
 class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
+  final AuthRepository _authRepository = AuthRepository();
+
   Timer? timer;
   bool isVerified = false;
+  bool _syncing = false;
 
   @override
   void initState() {
@@ -43,26 +56,51 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
 
   void initFunction() {
     timer = Timer.periodic(const Duration(seconds: 3), (timer) async {
-      bool? emailVerified = FirebaseAuth.instance.currentUser?.emailVerified;
-      await FirebaseAuth.instance.currentUser?.reload();
-      if (emailVerified == true) {
-        Future.delayed(Duration.zero, () async {
-          if (isVerified == false) {
-            isVerified = true;
-            setState(() {});
+      if (_syncing) return;
+      try {
+        await FirebaseAuth.instance.currentUser?.reload();
+      } catch (_) {
+        return;
+      }
+      final emailVerified = FirebaseAuth.instance.currentUser?.emailVerified;
+      if (emailVerified == true && !_syncing) {
+        _syncing = true;
+        timer.cancel();
 
-            await Future.delayed(const Duration(seconds: 2));
+        try {
+          await _authRepository.numberLoginWithApi(
+            uid: widget.firebaseUserId,
+            type: 'email',
+            email: widget.email.trim().toLowerCase(),
+            password: widget.password,
+            name: widget.name,
+          );
 
-            Navigator.pushNamedAndRemoveUntil(
-              context,
-              Routes.login,
-              (route) => false,
-              arguments: {'email': widget.email},
+          if (!mounted) return;
+
+          isVerified = true;
+          setState(() {});
+
+          Navigator.pushNamedAndRemoveUntil(
+            context,
+            Routes.login,
+            (route) => false,
+            arguments: {'email': widget.email},
+          );
+        } catch (e) {
+          _syncing = false;
+          debugPrint('Email backend sync failed: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Email verified, but account sync failed. Please try again.',
+                ),
+              ),
             );
-            return;
+            initFunction();
           }
-          // timer.cancel();
-        });
+        }
       }
     });
   }

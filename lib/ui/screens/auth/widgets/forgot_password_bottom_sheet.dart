@@ -1,7 +1,6 @@
-import 'dart:developer';
+import 'dart:async';
 
 import 'package:eClassify/app/routes.dart';
-import 'package:eClassify/data/cubits/auth/authentication_cubit.dart';
 import 'package:eClassify/data/repositories/auth_repository.dart';
 import 'package:eClassify/ui/screens/widgets/custom_text_form_field.dart';
 import 'package:eClassify/ui/screens/widgets/phone_input.dart';
@@ -9,13 +8,10 @@ import 'package:eClassify/ui/theme/theme.dart';
 import 'package:eClassify/utils/custom_text.dart';
 import 'package:eClassify/utils/extensions/extensions.dart';
 import 'package:eClassify/utils/helper_utils.dart';
-import 'package:eClassify/utils/login/lib/payloads.dart';
 import 'package:eClassify/utils/password_reset_cooldown.dart';
 import 'package:eClassify/utils/ui_utils.dart';
 import 'package:eClassify/utils/widgets.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 
 class ForgotPasswordBottomSheet extends StatefulWidget {
   final String? prefilledEmail;
@@ -40,7 +36,6 @@ class _ForgotPasswordBottomSheetState extends State<ForgotPasswordBottomSheet> {
   late final TextEditingController _emailController;
   late final FocusNode _focusNode = FocusNode(canRequestFocus: false);
   late final PhoneInputController _phoneInputController;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
   final AuthRepository _authRepository = AuthRepository();
   final _formKey = GlobalKey<FormState>();
   late bool _isEmailMode;
@@ -69,104 +64,102 @@ class _ForgotPasswordBottomSheetState extends State<ForgotPasswordBottomSheet> {
   Future<void> _handleEmailReset() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final identifier = PasswordResetCooldown.emailIdentifier(
-      _emailController.text,
-    );
+    final email = _emailController.text.trim().toLowerCase();
+    final identifier = PasswordResetCooldown.emailIdentifier(email);
+
     if (_showCooldownIfActive(identifier)) return;
 
     try {
       LoadingWidgets.showLoader(context);
-      await _auth.sendPasswordResetEmail(email: _emailController.text.trim());
+
+      await _authRepository.requestPasswordReset(type: 'email', email: email);
+
       await PasswordResetCooldown.start(identifier);
+
+      if (!mounted) return;
       LoadingWidgets.hideLoader(context);
+
+      Navigator.pop(context);
+
+      Navigator.pushNamed(
+        context,
+        Routes.forgotPasswordOtpVerification,
+        arguments: {'mode': 'email', 'email': email},
+      );
+    } catch (e) {
+      if (mounted) LoadingWidgets.hideLoader(context);
 
       if (!mounted) return;
 
       HelperUtils.showSnackBarMessage(
         context,
-        "resetPasswordSuccess".translate(context),
-        type: MessageType.success,
+        e.toString(),
+        type: MessageType.error,
       );
-
-      Navigator.pop(context);
-    } on FirebaseAuthException catch (e) {
-      LoadingWidgets.hideLoader(context);
-
-      if (!mounted) return;
-
-      if (e.code == 'user-not-found') {
-        HelperUtils.showSnackBarMessage(
-          context,
-          "userNotFound".translate(context),
-          type: MessageType.error,
-        );
-      } else {
-        HelperUtils.showSnackBarMessage(
-          context,
-          e.toString(),
-          type: MessageType.error,
-        );
-      }
     }
   }
 
   Future<void> _handlePhoneReset() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final phoneNumber = _phoneInputController.phoneNumber;
+    final phoneCode = _phoneInputController.phoneCode;
+    final regionCode = _phoneInputController.regionCode;
+
     final identifier = PasswordResetCooldown.phoneIdentifier(
-      _phoneInputController.phoneCode,
-      _phoneInputController.phoneNumber,
+      phoneCode,
+      phoneNumber,
     );
+
     if (_showCooldownIfActive(identifier)) return;
 
     try {
       LoadingWidgets.showLoader(context);
 
-      // Check if user exists with this phone number
-      final userExists = await _authRepository.checkUserExists(
-        phoneNumber: _phoneInputController.phoneNumber,
-        countryCode: "${_phoneInputController.phoneCode}",
-        isFromForgotPassword: true,
+      await _authRepository.requestPasswordReset(
+        type: 'phone',
+        phoneNumber: phoneNumber,
+        countryCode: phoneCode,
       );
 
+      final verificationId = Completer<String>();
+      final digitsCode = phoneCode.replaceAll(RegExp(r'[^0-9]'), '');
+      final digitsNumber = phoneNumber.replaceAll(RegExp(r'[^0-9]'), '');
+      final firebaseNumber =
+          '+$digitsCode${digitsNumber.startsWith(digitsCode) ? digitsNumber.substring(digitsCode.length) : digitsNumber}';
+      await _authRepository.sendOTP(
+        phoneNumber: firebaseNumber,
+        onCodeSent: (id) {
+          if (!verificationId.isCompleted) verificationId.complete(id);
+        },
+        onError: (error) {
+          if (!verificationId.isCompleted) verificationId.completeError(error);
+        },
+      );
+      final id = await verificationId.future.timeout(
+        const Duration(seconds: 90),
+      );
+      await PasswordResetCooldown.start(identifier);
+
+      if (!mounted) return;
       LoadingWidgets.hideLoader(context);
 
-      log('$userExists');
-      if (!mounted) return;
-      if (!userExists) {
-        UiUtils.showOverlaySnackBar(
-          context: context,
-          message: 'userDoesNotExist'.translate(context),
-        );
-        return;
-      }
+      Navigator.pop(context);
 
-      // Set up the phone login payload for OTP verification
-      final phoneLoginPayload = PhoneLoginPayload(
-        _phoneInputController.phoneNumber,
-        _phoneInputController.phoneCode,
-        _phoneInputController.regionCode,
-      );
-
-      context.read<AuthenticationCubit>().setData(
-        payload: phoneLoginPayload,
-        type: AuthenticationType.phone,
-      );
-
-      // Navigate to OTP verification with forgot password mode
-      Navigator.pop(context); // Close bottom sheet first
-      Navigator.pushReplacementNamed(
+      Navigator.pushNamed(
         context,
         Routes.forgotPasswordOtpVerification,
         arguments: {
-          'phoneNumber': _phoneInputController.phoneNumber,
-          'phoneCode': "+${_phoneInputController.phoneCode}",
-          'regionCode': _phoneInputController.regionCode,
+          'mode': 'phone',
+          'phoneNumber': phoneNumber,
+          'phoneCode': phoneCode,
+          'regionCode': regionCode,
+          'verificationId': id,
         },
       );
     } catch (e) {
-      LoadingWidgets.hideLoader(context);
-      log('$mounted');
+      if (mounted) LoadingWidgets.hideLoader(context);
+
       if (!mounted) return;
 
       HelperUtils.showSnackBarMessage(

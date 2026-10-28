@@ -67,6 +67,10 @@ mixin RootLocationResolverMixin<T extends StatefulWidget>
       (status) => _shouldFetchLocation = status == ServiceStatus.enabled,
     );
 
+    // Ask for notification permission as soon as Home starts.
+    // Location must not depend on notification permission.
+    _requestNotificationPermissionAndContinue();
+
     if (Platform.isIOS) {
       _setLocation(AppConfig.defaultLocation);
     } else {
@@ -111,10 +115,20 @@ mixin RootLocationResolverMixin<T extends StatefulWidget>
   /// By calling this from `initState`, we ensure that if notification permissions are
   /// already granted at startup, we proceed to fetch the location, thus fixing a
   /// potential bug where location is never determined.
+  Future<void> _requestNotificationPermissionAndContinue() async {
+    try {
+      final status = await Permission.notification.status;
+
+      if (status.isDenied) {
+        await Permission.notification.request();
+      }
+    } catch (_) {
+      // Notification permission failure must never block Home/location.
+    }
+  }
+
   void _maybeCallGetLocation() async {
-    final notificationPermission = await Permission.notification.status;
-    if (notificationPermission == PermissionStatus.granted &&
-        _shouldFetchLocation) {
+    if (_shouldFetchLocation) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _getLocation();
       });

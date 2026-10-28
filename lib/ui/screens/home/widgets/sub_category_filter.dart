@@ -99,11 +99,19 @@ class _SubCategoryFilterScreenState extends State<SubCategoryFilterScreen>
                                 alpha: 0.1,
                               ),
                             ),
-                            child: UiUtils.imageType(
-                              category.url!,
-                              color: context.color.territoryColor,
-                              fit: BoxFit.cover,
-                            ),
+                            child:
+                                ((category.name ?? '').trim().toLowerCase() ==
+                                    'other')
+                                ? Icon(
+                                    Icons.category_outlined,
+                                    color: context.color.territoryColor,
+                                    size: 24,
+                                  )
+                                : UiUtils.imageType(
+                                    category.url ?? '',
+                                    color: context.color.territoryColor,
+                                    fit: BoxFit.cover,
+                                  ),
                           ),
                           title: CustomText(
                             category.name!,

@@ -1,49 +1,49 @@
 import 'dart:async';
 
 import 'package:eClassify/app/routes.dart';
-import 'package:eClassify/data/cubits/auth/authentication_cubit.dart';
-import 'package:eClassify/data/cubits/auth/login_cubit.dart';
-import 'package:eClassify/data/cubits/system/user_details.dart';
+import 'package:eClassify/data/repositories/auth_repository.dart';
 import 'package:eClassify/ui/theme/theme.dart';
-import 'package:eClassify/utils/constant.dart';
 import 'package:eClassify/utils/custom_text.dart';
-import 'package:eClassify/utils/error_filter.dart';
 import 'package:eClassify/utils/extensions/extensions.dart';
 import 'package:eClassify/utils/helper_utils.dart';
-import 'package:eClassify/utils/hive_utils.dart';
-import 'package:eClassify/utils/login/lib/login_status.dart';
-import 'package:eClassify/utils/login/lib/payloads.dart';
-import 'package:eClassify/utils/password_reset_cooldown.dart';
-import 'package:eClassify/utils/ui_utils.dart';
 import 'package:eClassify/utils/widgets.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/services.dart';
 import 'package:sms_autofill/sms_autofill.dart';
 
 class ForgotPasswordOtpVerificationScreen extends StatefulWidget {
-  final String phoneNumber;
-  final String phoneCode;
-  final String regionCode;
-
   const ForgotPasswordOtpVerificationScreen({
     super.key,
-    required this.phoneNumber,
-    required this.phoneCode,
-    required this.regionCode,
+    required this.mode,
+    this.email,
+    this.phoneNumber,
+    this.phoneCode,
+    this.regionCode,
+    this.verificationId,
   });
 
+  final String mode;
+  final String? email;
+  final String? phoneNumber;
+  final String? phoneCode;
+  final String? regionCode;
+  final String? verificationId;
+
   static MaterialPageRoute route(RouteSettings settings) {
-    final args = settings.arguments as Map<String, dynamic>;
+    final args =
+        (settings.arguments as Map?)?.cast<String, dynamic>() ??
+        <String, dynamic>{};
+
     return MaterialPageRoute(
       settings: settings,
-      builder: (context) {
-        return ForgotPasswordOtpVerificationScreen(
-          phoneNumber: args['phoneNumber'] as String,
-          phoneCode: args['phoneCode'] as String,
-          regionCode: args['regionCode'] as String,
-        );
-      },
+      builder: (_) => ForgotPasswordOtpVerificationScreen(
+        mode: args['mode']?.toString() ?? 'phone',
+        email: args['email']?.toString(),
+        phoneNumber: args['phoneNumber']?.toString(),
+        phoneCode: args['phoneCode']?.toString(),
+        regionCode: args['regionCode']?.toString(),
+        verificationId: args['verificationId']?.toString(),
+      ),
     );
   }
 
@@ -54,311 +54,284 @@ class ForgotPasswordOtpVerificationScreen extends StatefulWidget {
 
 class _ForgotPasswordOtpVerificationScreenState
     extends State<ForgotPasswordOtpVerificationScreen> {
-  final TextEditingController _otpController = TextEditingController();
-  String? otp;
-  bool isResendEnabled = false;
-  int _start = PasswordResetCooldown.duration.inSeconds;
-  Timer? _resendTimer;
-  String? signature;
-  SmsAutoFill smsAutoFill = SmsAutoFill();
-  bool isOtpSent = false;
+  final AuthRepository _repository = AuthRepository();
 
-  late PhoneLoginPayload phoneLoginPayload;
+  String _otp = '';
+  String? _verificationId;
+  Timer? _timer;
+  int _seconds = 60;
+  int _resendCount = 0;
+  bool _busy = false;
+
+  bool get _isEmail => widget.mode == 'email';
+
+  String get _destination => _isEmail
+      ? (widget.email ?? '')
+      : '${widget.phoneCode ?? ''} ${widget.phoneNumber ?? ''}';
 
   @override
   void initState() {
     super.initState();
-    getSignature();
-    context.read<AuthenticationCubit>().init();
-    context.read<AuthenticationCubit>().listen((MLoginState state) {
-      if (state is MOtpSendInProgress) {
-        if (mounted) LoadingWidgets.showLoader(context);
-      }
-
-      if (state is MVerificationPending) {
-        if (mounted) {
-          unawaited(
-            PasswordResetCooldown.start(
-              PasswordResetCooldown.phoneIdentifier(
-                widget.phoneCode,
-                widget.phoneNumber,
-              ),
-            ),
-          );
-          LoadingWidgets.hideLoader(context);
-          isOtpSent = true;
-          setState(() {});
-          HelperUtils.showSnackBarMessage(
-            context,
-            "optsentsuccessflly".translate(context),
-          );
-        }
-      }
-
-      if (state is MFail) {
-        if (mounted) {
-          LoadingWidgets.hideLoader(context);
-          if (state.error case FirebaseAuthException e) {
-            HelperUtils.showSnackBarMessage(
-              context,
-              ErrorFilter.getErrorKeyFromFirebaseAuthException(
-                e,
-              ).translate(context),
-            );
-          } else {
-            HelperUtils.showSnackBarMessage(context, state.error.toString());
-          }
-        }
-      }
-    });
-
-    // Send OTP after frame is built
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      phoneLoginPayload = PhoneLoginPayload(
-        widget.phoneNumber,
-        widget.phoneCode,
-        widget.regionCode,
-      );
-
-      context.read<AuthenticationCubit>().setData(
-        payload: phoneLoginPayload,
-        type: AuthenticationType.phone,
-      );
-      context.read<AuthenticationCubit>().verify();
-
-      startResendOtpTimer();
-    });
+    _verificationId = widget.verificationId;
+    _startTimer(60);
   }
 
   @override
   void dispose() {
-    smsAutoFill.unregisterListener();
-    _otpController.dispose();
-    _resendTimer?.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 
-  Future<void> getSignature() async {
-    signature = await smsAutoFill.getAppSignature;
-    smsAutoFill.listenForCode;
-    setState(() {});
-  }
+  void _startTimer(int seconds) {
+    _timer?.cancel();
 
-  void startResendOtpTimer() {
-    final identifier = PasswordResetCooldown.phoneIdentifier(
-      widget.phoneCode,
-      widget.phoneNumber,
-    );
-    final remaining = PasswordResetCooldown.remainingFor(identifier);
     setState(() {
-      isResendEnabled = false;
-      _start = remaining == Duration.zero
-          ? PasswordResetCooldown.duration.inSeconds
-          : remaining.inSeconds;
+      _seconds = seconds;
     });
 
-    _resendTimer?.cancel();
-    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_start == 0) {
-        setState(() {
-          isResendEnabled = true;
-        });
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
         timer.cancel();
+        return;
+      }
+
+      if (_seconds <= 1) {
+        timer.cancel();
+        setState(() => _seconds = 0);
       } else {
-        setState(() {
-          _start--;
-        });
+        setState(() => _seconds--);
       }
     });
   }
 
-  void onVerifyOTP() {
-    if (otp == null || otp!.trim().length < 6) {
+  Future<void> _resend() async {
+    if (_seconds > 0 || _busy) return;
+
+    setState(() => _busy = true);
+    LoadingWidgets.showLoader(context);
+
+    try {
+      if (_isEmail) {
+        await _repository.requestPasswordReset(
+          type: 'email',
+          email: widget.email,
+        );
+      } else {
+        final completer = Completer<String>();
+        final code = (widget.phoneCode ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+        final number = (widget.phoneNumber ?? '').replaceAll(
+          RegExp(r'[^0-9]'),
+          '',
+        );
+        final fullNumber =
+            '+$code${number.startsWith(code) ? number.substring(code.length) : number}';
+        await _repository.sendOTP(
+          phoneNumber: fullNumber,
+          onCodeSent: (id) {
+            if (!completer.isCompleted) completer.complete(id);
+          },
+          onError: (e) {
+            if (!completer.isCompleted) completer.completeError(e);
+          },
+        );
+        _verificationId = await completer.future.timeout(
+          const Duration(seconds: 90),
+        );
+      }
+
+      if (!mounted) return;
+
+      LoadingWidgets.hideLoader(context);
+
+      _resendCount++;
+
+      final nextSeconds = switch (_resendCount) {
+        1 => 120,
+        2 => 180,
+        _ => 300,
+      };
+
+      _startTimer(nextSeconds);
+
       HelperUtils.showSnackBarMessage(
         context,
-        "pleaseEnterSixDigits".translate(context),
+        'A new verification code has been sent.',
+        type: MessageType.success,
+      );
+    } catch (e) {
+      if (mounted) LoadingWidgets.hideLoader(context);
+
+      if (mounted) {
+        HelperUtils.showSnackBarMessage(
+          context,
+          e.toString(),
+          type: MessageType.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verify() async {
+    if (_otp.trim().length != 6 || _busy) {
+      HelperUtils.showSnackBarMessage(
+        context,
+        'Please enter the 6-digit verification code.',
+        type: MessageType.error,
       );
       return;
     }
 
-    phoneLoginPayload.setOTP(otp!.trim());
-    context.read<AuthenticationCubit>().authenticate();
+    setState(() => _busy = true);
+    LoadingWidgets.showLoader(context);
+
+    try {
+      String? firebaseIdToken;
+      if (!_isEmail) {
+        if (_verificationId == null || _verificationId!.isEmpty) {
+          throw StateError('Request a new SMS verification code.');
+        }
+        final credential = await _repository.verifyOTP(
+          otpVerificationId: _verificationId!,
+          otp: _otp.trim(),
+        );
+        firebaseIdToken = await credential.user?.getIdToken(true);
+        if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
+          throw StateError('Firebase verification failed.');
+        }
+      }
+      final resetToken = await _repository.verifyPasswordResetOtp(
+        type: widget.mode,
+        otp: _otp.trim(),
+        email: widget.email,
+        phoneNumber: widget.phoneNumber,
+        countryCode: widget.phoneCode,
+        firebaseIdToken: firebaseIdToken,
+      );
+
+      if (!mounted) return;
+
+      LoadingWidgets.hideLoader(context);
+
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        Routes.resetPassword,
+        (route) => false,
+        arguments: {
+          'mode': widget.mode,
+          'email': widget.email,
+          'phoneNumber': widget.phoneNumber,
+          'phoneCode': widget.phoneCode,
+          'regionCode': widget.regionCode,
+          'resetToken': resetToken,
+        },
+      );
+    } catch (e) {
+      if (mounted) LoadingWidgets.hideLoader(context);
+
+      if (mounted) {
+        HelperUtils.showSnackBarMessage(
+          context,
+          e.toString(),
+          type: MessageType.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _timerText() {
+    final minutes = _seconds ~/ 60;
+    final seconds = _seconds % 60;
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.color.backgroundColor,
-      body: Padding(
-        padding: Constant.appContentPadding,
-        child: MultiBlocListener(
-          listeners: [
-            BlocListener<LoginCubit, LoginState>(
-              listener: (context, state) {
-                if (state is LoginInProgress) {
-                  LoadingWidgets.showLoader(context);
-                }
-                if (state is LoginSuccess) {
-                  LoadingWidgets.hideLoader(context);
-                  context.read<UserDetailsCubit>().fill(
-                    HiveUtils.getUserDetails(),
-                  );
-                  if (state.isProfileCompleted) {
-                    HiveUtils.setUserIsAuthenticated(true);
-                  }
-                  Navigator.of(context).pushNamedAndRemoveUntil(
-                    Routes.resetPassword,
-                    (route) => false,
-                    arguments: {
-                      'phoneNumber': widget.phoneNumber,
-                      'phoneCode': widget.phoneCode,
-                      'regionCode': widget.regionCode,
-                    },
-                  );
-                }
-
-                if (state is LoginFailure) {
-                  LoadingWidgets.hideLoader(context);
-                  HelperUtils.showSnackBarMessage(
-                    context,
-                    state.errorMessage.toString(),
-                  );
-                }
-              },
-            ),
-            BlocListener<AuthenticationCubit, AuthenticationState>(
-              listener: (context, state) {
-                if (state is AuthenticationSuccess) {
-                  LoadingWidgets.hideLoader(context);
-
-                  final payload = state.payload as PhoneLoginPayload;
-
-                  if (Constant.otpServiceProvider == 'twilio') {
-                    context.read<LoginCubit>().loginWithTwilio(
-                      phoneNumber: payload.phoneNumber,
-                      firebaseUserId: state.credential['id']?.toString() ?? '',
-                      type: state.type.name,
-                      credential: state.credential,
-                      countryCode: "+${payload.phoneCode}",
-                      regionCode: payload.regionCode,
-                    );
-                  } else {
-                    context.read<LoginCubit>().login(
-                      phoneNumber: payload.phoneNumber,
-                      firebaseUserId: state.credential.user!.uid,
-                      type: state.type.name,
-                      credential: state.credential,
-                      countryCode: "+${payload.phoneCode}",
-                      regionCode: payload.regionCode,
-                    );
-                  }
-                }
-
-                if (state is AuthenticationFail) {
-                  LoadingWidgets.hideLoader(context);
-                  // HelperUtils.showSnackBarMessage(
-                  //   context,
-                  //   state.errorKey.translate(context),
-                  //   type: MessageType.error,
-                  // );
-                }
-
-                if (state is AuthenticationInProcess) {
-                  LoadingWidgets.showLoader(context);
-                }
-              },
-            ),
-          ],
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 0.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 66),
-                CustomText(
-                  "verifyPhoneNumber".translate(context),
-                  fontSize: context.font.extraLarge,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconButton(
+                padding: EdgeInsets.zero,
+                alignment: Alignment.centerLeft,
+                onPressed: () => Navigator.of(
+                  context,
+                ).pushNamedAndRemoveUntil(Routes.login, (route) => false),
+                icon: Icon(
+                  Icons.arrow_back_rounded,
+                  color: context.color.textDefaultColor,
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    CustomText(
-                      '${widget.phoneCode} ${widget.phoneNumber}',
-                      fontSize: context.font.large,
-                    ),
-                    const SizedBox(width: 5),
-                    InkWell(
-                      child: CustomText(
-                        "change".translate(context),
-                        color: context.color.territoryColor,
-                        fontSize: context.font.large,
-                        showUnderline: true,
-                      ),
-                      onTap: () {
-                        Navigator.of(
-                          context,
-                        ).pushReplacementNamed(Routes.login);
-                      },
-                    ),
-                  ],
+              ),
+              const SizedBox(height: 28),
+              CustomText(
+                'Verify code',
+                fontSize: context.font.extraLarge,
+                fontWeight: FontWeight.w700,
+              ),
+              const SizedBox(height: 10),
+              CustomText(
+                _isEmail
+                    ? 'Enter the 6-digit code sent to your email.'
+                    : 'Enter the 6-digit code sent to your phone.',
+                color: context.color.textLightColor,
+              ),
+              const SizedBox(height: 8),
+              CustomText(
+                _destination,
+                fontWeight: FontWeight.w600,
+                color: context.color.territoryColor,
+              ),
+              const SizedBox(height: 34),
+              PinFieldAutoFill(
+                codeLength: 6,
+                currentCode: _otp,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: UnderlineDecoration(
+                  textStyle: TextStyle(
+                    fontSize: 20,
+                    color: context.color.textDefaultColor,
+                  ),
+                  colorBuilder: FixedColorBuilder(context.color.territoryColor),
                 ),
-                const SizedBox(height: 24),
-                Center(
-                  child: PinFieldAutoFill(
-                    decoration: UnderlineDecoration(
-                      textStyle: TextStyle(
-                        fontSize: 20,
-                        color: context.color.textColorDark,
+                onCodeChanged: (code) {
+                  _otp = code ?? '';
+                },
+                onCodeSubmitted: (code) {
+                  _otp = code;
+                },
+              ),
+              const SizedBox(height: 24),
+              Align(
+                alignment: Alignment.centerRight,
+                child: _seconds == 0
+                    ? TextButton(
+                        onPressed: _resend,
+                        child: const Text('Resend code'),
+                      )
+                    : CustomText(
+                        'Resend code in ${_timerText()}',
+                        color: context.color.textLightColor,
                       ),
-                      colorBuilder: FixedColorBuilder(
-                        context.color.territoryColor,
-                      ),
-                    ),
-                    currentCode: otp,
-                    codeLength: 6,
-                    onCodeChanged: (String? code) {
-                      otp = code;
-                    },
-                    onCodeSubmitted: (String code) {
-                      otp = code;
-                    },
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _busy ? null : _verify,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 14),
+                    child: Text('Verify'),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: isResendEnabled
-                      ? MaterialButton(
-                          onPressed: () {
-                            context.read<AuthenticationCubit>().setData(
-                              payload: phoneLoginPayload,
-                              type: AuthenticationType.phone,
-                            );
-                            context.read<AuthenticationCubit>().verify();
-                            startResendOtpTimer();
-                          },
-                          child: CustomText(
-                            "resendOTP".translate(context),
-                            color: context.color.territoryColor,
-                          ),
-                        )
-                      : CustomText(
-                          "${"resendOtpIn".translate(context)} ${PasswordResetCooldown.format(Duration(seconds: _start))}",
-                          color: context.color.textColorDark.withValues(
-                            alpha: 0.7,
-                          ),
-                        ),
-                ),
-                const SizedBox(height: 19),
-                UiUtils.buildButton(
-                  context,
-                  onPressed: onVerifyOTP,
-                  buttonTitle: "verify".translate(context),
-                  radius: 8,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

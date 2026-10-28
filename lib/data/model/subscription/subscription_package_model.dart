@@ -124,7 +124,7 @@ class UserPurchasedPackages {
     this.updatedAt,
     this.remainingDays,
     this.remainingItemLimit,
-    this.listingDurationDays
+    this.listingDurationDays,
   });
 
   UserPurchasedPackages.fromJson(Map<String, dynamic> json) {

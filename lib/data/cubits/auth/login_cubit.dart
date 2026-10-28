@@ -67,13 +67,15 @@ class LoginCubit extends Cubit<LoginState> {
     required UserCredential credential,
     String? countryCode,
     String? regionCode,
+    String? name,
+    String? password,
   }) async {
     try {
       emit(const LoginInProgress());
 
       final token = await _getFCMToken();
       final user = await _getUpdatedUser(type, credential);
-      final name = _getUserName(type, user, credential);
+      final firebaseName = _getUserName(type, user, credential);
 
       final result = await _authRepository.numberLoginWithApi(
         phone: phoneNumber ?? credential.user!.providerData[0].phoneNumber,
@@ -81,7 +83,8 @@ class LoginCubit extends Cubit<LoginState> {
         uid: firebaseUserId,
         fcmId: token,
         email: credential.user!.providerData[0].email,
-        name: name,
+        name: name ?? firebaseName,
+        password: password,
         profile: credential.user!.providerData[0].photoURL,
         countryCode: countryCode,
         regionCode: regionCode,
@@ -150,6 +153,63 @@ class LoginCubit extends Cubit<LoginState> {
 
       await _handleLoginResponse(result, {});
     } catch (e) {
+      emit(LoginFailure(e));
+    }
+  }
+
+  Future<void> loginWithEmailPassword({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      emit(const LoginInProgress());
+
+      final token = await _getFCMToken();
+
+      final result = await _authRepository.loginWithEmailPassword(
+        email: email,
+        password: password,
+        fcmId: token,
+      );
+
+      await _handleLoginResponse(result, {});
+    } catch (e) {
+      final message = e.toString();
+
+      // Existing email accounts that have never used the new password-reset
+      // system may still only have Firebase credentials.
+      if (message.contains('PASSWORD_NOT_SET_USE_FIREBASE') ||
+          message.contains('User not found') ||
+          message.contains('signup first')) {
+        try {
+          final credential = await _firebaseAuth.signInWithEmailAndPassword(
+            email: email.trim(),
+            password: password,
+          );
+
+          await credential.user!.reload();
+
+          if (!(credential.user?.emailVerified ?? false)) {
+            throw Exception('Please verify your email first.');
+          }
+
+          final syncedResult = await _authRepository.numberLoginWithApi(
+            uid: credential.user!.uid,
+            type: AuthenticationType.email.name,
+            email: email.trim().toLowerCase(),
+            password: password,
+            name: _firebaseAuth.currentUser?.displayName,
+            fcmId: await _getFCMToken(),
+          );
+
+          await _handleLoginResponse(syncedResult, {});
+          return;
+        } catch (firebaseError) {
+          emit(LoginFailure(firebaseError));
+          return;
+        }
+      }
+
       emit(LoginFailure(e));
     }
   }

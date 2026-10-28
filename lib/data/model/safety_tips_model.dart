@@ -7,14 +7,15 @@ class SafetyTipsModel {
   String? createdAt;
   String? updatedAt;
 
-  SafetyTipsModel(
-      {this.id,
-      this.tipId,
-      this.languageId,
-      this.translatedName,
+  SafetyTipsModel({
+    this.id,
+    this.tipId,
+    this.languageId,
+    this.translatedName,
 
-      this.createdAt,
-      this.updatedAt});
+    this.createdAt,
+    this.updatedAt,
+  });
 
   SafetyTipsModel.fromJson(Map<String, dynamic> json) {
     id = json['id'];

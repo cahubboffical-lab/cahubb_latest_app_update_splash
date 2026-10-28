@@ -1,5 +1,4 @@
 import 'package:eClassify/ui/screens/home/home_screen.dart';
-import 'package:eClassify/ui/screens/widgets/custom_image.dart';
 import 'package:eClassify/ui/theme/theme.dart';
 import 'package:eClassify/utils/app_icon.dart';
 import 'package:eClassify/utils/custom_text.dart';
@@ -17,7 +16,20 @@ class SomethingWentWrong extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       spacing: 10,
       children: [
-        CustomImage(src: AppIcons.somethingWentWrong),
+        Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            color: context.color.territoryColor.withValues(alpha: 0.10),
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            Icons.error_outline_rounded,
+            size: 54,
+            color: context.color.territoryColor,
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: sidePadding),
           child: CustomText(

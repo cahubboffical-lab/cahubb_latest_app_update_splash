@@ -9,8 +9,13 @@ class CustomShimmer extends StatelessWidget {
   final double? width;
   final double? borderRadius;
   final EdgeInsetsGeometry? margin;
-  const CustomShimmer(
-      {super.key, this.height, this.width, this.borderRadius, this.margin});
+  const CustomShimmer({
+    super.key,
+    this.height,
+    this.width,
+    this.borderRadius,
+    this.margin,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -22,8 +27,9 @@ class CustomShimmer extends StatelessWidget {
         margin: margin,
         height: height ?? 10,
         decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.shimmerContentColor,
-            borderRadius: BorderRadius.circular(borderRadius ?? 10)),
+          color: Theme.of(context).colorScheme.shimmerContentColor,
+          borderRadius: BorderRadius.circular(borderRadius ?? 10),
+        ),
       ),
     );
   }

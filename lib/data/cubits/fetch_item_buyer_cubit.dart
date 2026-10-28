@@ -49,8 +49,8 @@ class GetItemBuyerListCubit extends Cubit<GetItemBuyerListState> {
     try {
       emit(GetItemBuyerListInProgress());
 
-      DataOutput<BuyerModel> result =
-          await _itemBuyerRepository.fetchItemBuyerList(itemId, isJobCategory);
+      DataOutput<BuyerModel> result = await _itemBuyerRepository
+          .fetchItemBuyerList(itemId, isJobCategory);
 
       emit(
         GetItemBuyerListSuccess(

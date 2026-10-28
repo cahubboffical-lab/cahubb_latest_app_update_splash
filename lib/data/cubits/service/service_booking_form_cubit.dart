@@ -40,6 +40,9 @@ class ServiceBookingFormState {
   final City? selectedLivingCity;
   final DateTime? selectedVisitDate;
   final ServiceBookingTimeSlot? selectedTimeSlot;
+  final String? selectedPaymentMethod;
+  final String paymentMobile;
+  final String inspectionLocationType;
   final List<DateTime> availableDates;
   final List<ServiceBookingTimeSlot> timeSlots;
   final String? feedbackMessage;
@@ -71,6 +74,9 @@ class ServiceBookingFormState {
     this.selectedLivingCity,
     this.selectedVisitDate,
     this.selectedTimeSlot,
+    this.selectedPaymentMethod,
+    this.paymentMobile = '',
+    this.inspectionLocationType = 'customer_location',
     this.feedbackMessage,
     this.feedbackToken = 0,
     this.submissionResult,
@@ -133,6 +139,10 @@ class ServiceBookingFormState {
     City? selectedLivingCity,
     DateTime? selectedVisitDate,
     ServiceBookingTimeSlot? selectedTimeSlot,
+    String? selectedPaymentMethod,
+    bool clearSelectedPaymentMethod = false,
+    String? paymentMobile,
+    String? inspectionLocationType,
     String? feedbackMessage,
     bool clearCitiesErrorMessage = false,
     bool clearSelectedModelYear = false,
@@ -180,6 +190,12 @@ class ServiceBookingFormState {
       selectedTimeSlot: clearSelectedTimeSlot
           ? null
           : (selectedTimeSlot ?? this.selectedTimeSlot),
+      selectedPaymentMethod: clearSelectedPaymentMethod
+          ? null
+          : (selectedPaymentMethod ?? this.selectedPaymentMethod),
+      paymentMobile: paymentMobile ?? this.paymentMobile,
+      inspectionLocationType:
+          inspectionLocationType ?? this.inspectionLocationType,
       availableDates: availableDates,
       timeSlots: timeSlots,
       feedbackMessage: clearFeedbackMessage
@@ -324,11 +340,27 @@ class ServiceBookingFormCubit extends Cubit<ServiceBookingFormState> {
     emit(state.copyWith(selectedTimeSlot: slot));
   }
 
+  void selectPaymentMethod(String method) {
+    if (method != 'bankTransfer') return;
+
+    emit(state.copyWith(selectedPaymentMethod: method, paymentMobile: ''));
+  }
+
+  void updatePaymentMobile(String value) {
+    emit(state.copyWith(paymentMobile: value));
+  }
+
+  void selectInspectionLocationType(String value) {
+    if (!['customer_location', 'inspection_center'].contains(value)) return;
+
+    emit(state.copyWith(inspectionLocationType: value));
+  }
+
   void clearFeedback() => emit(state.copyWith(clearFeedbackMessage: true));
 
   void goBackStep() {
     if (state.currentStepIndex == 0) return;
-    emit(state.copyWith(currentStepIndex: 0));
+    emit(state.copyWith(currentStepIndex: state.currentStepIndex - 1));
   }
 
   void continueToVisitStep() {
@@ -340,10 +372,22 @@ class ServiceBookingFormCubit extends Cubit<ServiceBookingFormState> {
     emit(state.copyWith(currentStepIndex: 1));
   }
 
+  void continueToCheckoutStep() {
+    final errorMessage = _validateBasicInfo() ?? _validateVisitInfo();
+
+    if (errorMessage != null) {
+      _emitFeedback(errorMessage);
+      return;
+    }
+
+    emit(state.copyWith(currentStepIndex: 2));
+  }
+
   Future<void> submit() async {
     if (state.isSubmitting) return;
 
-    final errorMessage = _validateBasicInfo() ?? _validateVisitInfo();
+    final errorMessage =
+        _validateBasicInfo() ?? _validateVisitInfo() ?? _validateCheckout();
     if (errorMessage != null) {
       _emitFeedback(errorMessage);
       return;
@@ -430,6 +474,18 @@ class ServiceBookingFormCubit extends Cubit<ServiceBookingFormState> {
     return null;
   }
 
+  String? _validateCheckout() {
+    if (state.flowType != ServiceBookingFlowType.inspection) {
+      return null;
+    }
+
+    if (state.selectedPaymentMethod == null) {
+      return 'Please select a payment method.';
+    }
+
+    return null;
+  }
+
   ServiceRequestPayload _buildPayload() {
     final date = state.selectedVisitDate!;
     final startHour = state.selectedTimeSlot!.startHour;
@@ -446,6 +502,9 @@ class ServiceBookingFormCubit extends Cubit<ServiceBookingFormState> {
       carVariant: state.carVariant,
       carCondition: state.isUsedCar ? 'used' : 'new',
       registrationArea: state.selectedRegistrationArea,
+      paymentMethod: state.flowType == ServiceBookingFlowType.inspection
+          ? state.selectedPaymentMethod
+          : null,
       visitArea: state.visitArea,
       visitDate: _formatDate(date),
       visitStartTime: _formatTime(startHour),

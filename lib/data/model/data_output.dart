@@ -32,7 +32,5 @@ class DataOutput<T> {
 class ExtraData<T> {
   final T data;
 
-  ExtraData({
-    required this.data,
-  });
+  ExtraData({required this.data});
 }

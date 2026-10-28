@@ -30,18 +30,22 @@ class ChangeJobApplicationStatusCubit
   final JobRepository _jobRepository = JobRepository();
 
   ChangeJobApplicationStatusCubit()
-      : super(ChangeJobApplicationStatusInitial());
+    : super(ChangeJobApplicationStatusInitial());
 
-  Future<void> changeJobApplicationStatus(
-      {required int id, required String status}) async {
+  Future<void> changeJobApplicationStatus({
+    required int id,
+    required String status,
+  }) async {
     try {
       emit(ChangeJobApplicationStatusInProgress());
 
       await _jobRepository
           .changeJobApplicationStatus(jobId: id, status: status)
           .then((value) {
-        emit(ChangeJobApplicationStatusSuccess(value["message"], id, status));
-      });
+            emit(
+              ChangeJobApplicationStatusSuccess(value["message"], id, status),
+            );
+          });
     } catch (e) {
       emit(ChangeJobApplicationStatusFailure(e.toString()));
     }

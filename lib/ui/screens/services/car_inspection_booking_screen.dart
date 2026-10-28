@@ -1,4 +1,5 @@
 import 'package:eClassify/data/cubits/service/service_booking_form_cubit.dart';
+import 'package:eClassify/utils/api.dart';
 import 'package:eClassify/data/model/car_model_model.dart';
 import 'package:eClassify/data/model/location/location_node.dart' show City;
 import 'package:eClassify/data/model/service/service_package_model.dart';
@@ -14,6 +15,9 @@ import 'package:eClassify/utils/extensions/lib/gap.dart';
 import 'package:eClassify/utils/ui_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:eClassify/data/cubits/system/get_api_keys_cubit.dart';
+import 'package:eClassify/app/routes.dart';
+import 'package:eClassify/data/model/service/service_request_model.dart';
 
 class CarInspectionBookingScreen extends StatefulWidget {
   const CarInspectionBookingScreen({
@@ -57,14 +61,27 @@ class _CarInspectionBookingScreenState
   final TextEditingController _carVariantController = TextEditingController();
   final TextEditingController _visitAreaController = TextEditingController();
 
+  String? _localPaymentMethod;
+  final TextEditingController _paymentMobileController =
+      TextEditingController();
+  double? _inspectionQuotePrice;
+  bool _isQuoteLoading = false;
+  String _inspectionLocationType = 'customer_location';
+
   final List<_InspectionStep> _steps = const [
     _InspectionStep(title: 'Basic info', headline: "Let's get you started"),
     _InspectionStep(title: 'Expert visit', headline: 'Book expert visit'),
+
+    _InspectionStep(title: 'Checkout', headline: 'Complete your booking'),
   ];
 
   @override
   void initState() {
     super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _captureInspectionLead();
+    });
     final cubit = context.read<ServiceBookingFormCubit>();
     _fullNameController.text = cubit.state.fullName;
     _phoneController.text = cubit.state.phoneNumber;
@@ -91,6 +108,7 @@ class _CarInspectionBookingScreenState
     _phoneController.dispose();
     _carVariantController.dispose();
     _visitAreaController.dispose();
+    _paymentMobileController.dispose();
     super.dispose();
   }
 
@@ -117,6 +135,207 @@ class _CarInspectionBookingScreenState
     cubit.selectLivingCity(result);
   }
 
+  Future<void> _selectVisitCity() async {
+    final cubit = context.read<ServiceBookingFormCubit>();
+    final state = cubit.state;
+
+    if (state.cities.isEmpty && state.isLoadingCities) return;
+
+    if (state.cities.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No cities are available right now.')),
+      );
+      return;
+    }
+
+    final result = await ServiceCityPicker.show(
+      context: context,
+      selectedCity: state.selectedLivingCity,
+      cities: state.cities,
+    );
+
+    if (result == null) return;
+
+    final cityName = result.name.toString();
+
+    _visitAreaController.text = cityName;
+    cubit.updateVisitArea(cityName);
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _loadInspectionQuote() async {
+    final state = context.read<ServiceBookingFormCubit>().state;
+
+    if (state.selectedCar == null) return;
+
+    setState(() {
+      _isQuoteLoading = true;
+    });
+
+    try {
+      final packageQuery = widget.package.id > 0
+          ? '&service_package_id=${widget.package.id}'
+          : '';
+
+      final response = await Api.get(
+        url:
+            'car-inspection-price-quote?car_model_id=${state.selectedCar!.id}$packageQuery',
+      );
+
+      final rawData = response['data'];
+      final data = rawData is Map
+          ? Map<String, dynamic>.from(rawData)
+          : <String, dynamic>{};
+
+      final parsed = double.tryParse(data['price']?.toString() ?? '');
+
+      if (mounted) {
+        setState(() {
+          _inspectionQuotePrice = parsed;
+          _isQuoteLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _inspectionQuotePrice = null;
+          _isQuoteLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _continueToCheckout() async {
+    await _loadInspectionQuote();
+
+    if (!mounted) return;
+
+    context.read<ServiceBookingFormCubit>().continueToCheckoutStep();
+  }
+
+  void _choosePaymentMethod(String method) {
+    setState(() {
+      _localPaymentMethod = method;
+      _paymentMobileController.clear();
+    });
+
+    context.read<ServiceBookingFormCubit>().selectPaymentMethod(method);
+  }
+
+  Future<void> _submitInspectionPayment() async {
+    final cubit = context.read<ServiceBookingFormCubit>();
+    final method = _localPaymentMethod;
+
+    if (method == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a payment method.')),
+      );
+      return;
+    }
+
+    if (method != 'bankTransfer') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select Manual Bank Transfer.')),
+      );
+      return;
+    }
+
+    final apiKeysCubit = context.read<GetApiKeysCubit>();
+
+    if (apiKeysCubit.state is! GetApiKeysSuccess) {
+      await apiKeysCubit.fetch();
+    }
+
+    if (!mounted) return;
+
+    final state = apiKeysCubit.state;
+
+    if (state is! GetApiKeysSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to load bank details.')),
+      );
+      return;
+    }
+
+    if (state.bankTransferStatus != 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Bank Transfer is currently unavailable.'),
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        Widget detail(String label, String? value) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SelectableText(
+                  (value == null || value.trim().isEmpty) ? '—' : value,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return AlertDialog(
+          title: const Text('Bank Account Details'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Transfer the inspection amount to the account below. After confirmation, upload your payment receipt for verification.',
+                ),
+                const SizedBox(height: 18),
+                detail('Account Holder', state.bankAccountHolder),
+                detail('Account Number', state.bankAccountNumber),
+                detail('Bank Name', state.bankName),
+                detail('SWIFT / IFSC Code', state.bankIfscSwiftCode),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Confirm Payment'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    cubit.submit();
+  }
+
   Future<void> _selectCar() async {
     final cubit = context.read<ServiceBookingFormCubit>();
     final state = cubit.state;
@@ -128,6 +347,20 @@ class _CarInspectionBookingScreenState
 
     if (car == null) return;
     cubit.selectCar(car);
+  }
+
+  Future<void> _captureInspectionLead() async {
+    try {
+      await Api.post(
+        url: 'car-service-lead/opened',
+        parameter: {
+          'service_type': 'car_inspection',
+          'session_key': DateTime.now().millisecondsSinceEpoch.toString(),
+        },
+      );
+    } catch (_) {
+      // Lead capture must never block booking.
+    }
   }
 
   @override
@@ -147,7 +380,18 @@ class _CarInspectionBookingScreenState
         _syncController(_visitAreaController, state.visitArea);
 
         if (state.submissionResult != null && state.submissionToken > 0) {
-          ServiceBookingNavigator.showSuccess(context, state.submissionResult!);
+          if (state.submissionResult!.type ==
+              ServiceRequestType.carInspection) {
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              Routes.transactionHistory,
+              (route) => route.isFirst,
+            );
+          } else {
+            ServiceBookingNavigator.showSuccess(
+              context,
+              state.submissionResult!,
+            );
+          }
           return;
         }
 
@@ -207,15 +451,31 @@ class _CarInspectionBookingScreenState
                                     .updateCarType(isUsed);
                               },
                             )
-                          : _InspectionVisitStep(
+                          : state.currentStepIndex == 1
+                          ? _InspectionVisitStep(
                               package: widget.package,
                               showSelectedPackage: widget.showSelectedPackage,
                               visitAreaController: _visitAreaController,
+                              inspectionLocationType: _inspectionLocationType,
                               selectedVisitDate: state.selectedVisitDate,
                               selectedTimeSlot: state.selectedTimeSlot,
                               availableDates: state.availableDates,
                               timeSlots: state.timeSlots,
-                              onAreaChanged: () {},
+                              onLocationTypeChanged: (value) {
+                                setState(() {
+                                  _inspectionLocationType = value;
+                                  _visitAreaController.clear();
+                                });
+
+                                context
+                                    .read<ServiceBookingFormCubit>()
+                                    .selectInspectionLocationType(value);
+
+                                context
+                                    .read<ServiceBookingFormCubit>()
+                                    .updateVisitArea('');
+                              },
+                              onSelectVisitCity: _selectVisitCity,
                               onDateSelected: (date) {
                                 context
                                     .read<ServiceBookingFormCubit>()
@@ -226,6 +486,21 @@ class _CarInspectionBookingScreenState
                                     .read<ServiceBookingFormCubit>()
                                     .selectTimeSlot(slot);
                               },
+                            )
+                          : _InspectionCheckoutStep(
+                              package: widget.package,
+                              displayPrice: _inspectionQuotePrice,
+                              isQuoteLoading: _isQuoteLoading,
+                              selectedPaymentMethod: _localPaymentMethod,
+                              paymentMobileController: _paymentMobileController,
+                              isSubmitting: state.isSubmitting,
+                              onPaymentSelected: _choosePaymentMethod,
+                              onPaymentMobileChanged: (value) {
+                                context
+                                    .read<ServiceBookingFormCubit>()
+                                    .updatePaymentMobile(value);
+                              },
+                              onPay: _submitInspectionPayment,
                             ),
                     ),
                   ),
@@ -244,10 +519,14 @@ class _CarInspectionBookingScreenState
                         ? context
                               .read<ServiceBookingFormCubit>()
                               .continueToVisitStep
-                        : context.read<ServiceBookingFormCubit>().submit,
+                        : state.currentStepIndex == 1
+                        ? _continueToCheckout
+                        : _submitInspectionPayment,
                     buttonTitle: state.currentStepIndex == 0
                         ? 'Continue'
-                        : 'Submit',
+                        : state.currentStepIndex == 1
+                        ? 'Continue to Checkout'
+                        : 'Proceed to Payment',
                     isInProgress: state.isSubmitting,
                     disabled: state.isSubmitting,
                     radius: 28,
@@ -359,7 +638,9 @@ class _InspectionBookingHeader extends StatelessWidget {
                 CustomText(
                   currentStepIndex == 0
                       ? 'Share your basic details to start the inspection request.'
-                      : 'Choose the visit location, date, and preferred time slot.',
+                      : currentStepIndex == 1
+                      ? 'Choose the visit location, date, and preferred time slot.'
+                      : 'Review service charges and choose a secure payment method.',
                   fontSize: context.font.normal,
                   color: context.color.textLightColor,
                   height: 1.25,
@@ -614,11 +895,13 @@ class _InspectionVisitStep extends StatelessWidget {
     required this.package,
     required this.showSelectedPackage,
     required this.visitAreaController,
+    required this.inspectionLocationType,
     required this.selectedVisitDate,
     required this.selectedTimeSlot,
     required this.availableDates,
     required this.timeSlots,
-    required this.onAreaChanged,
+    required this.onLocationTypeChanged,
+    required this.onSelectVisitCity,
     required this.onDateSelected,
     required this.onTimeSlotSelected,
   });
@@ -626,39 +909,119 @@ class _InspectionVisitStep extends StatelessWidget {
   final ServicePackageModel package;
   final bool showSelectedPackage;
   final TextEditingController visitAreaController;
+  final String inspectionLocationType;
   final DateTime? selectedVisitDate;
   final _InspectionTimeSlot? selectedTimeSlot;
   final List<DateTime> availableDates;
   final List<_InspectionTimeSlot> timeSlots;
-  final VoidCallback onAreaChanged;
+  final ValueChanged<String> onLocationTypeChanged;
+  final VoidCallback onSelectVisitCity;
   final ValueChanged<DateTime> onDateSelected;
   final ValueChanged<_InspectionTimeSlot> onTimeSlotSelected;
 
   @override
   Widget build(BuildContext context) {
-    final showSlots = visitAreaController.text.trim().isNotEmpty;
+    final hasLocation = visitAreaController.text.trim().isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showSelectedPackage) ...[
           _SelectedPackageBanner(package: package),
-          24.vGap,
+          22.vGap,
         ],
-        ServiceTextField(
-          title: 'Area',
-          controller: visitAreaController,
-          textInputAction: TextInputAction.next,
-          onChanged: (_) => onAreaChanged(),
+
+        CustomText(
+          'Inspection location',
+          fontSize: context.font.larger,
+          fontWeight: FontWeight.w700,
         ),
-        if (showSlots) ...[
+
+        12.vGap,
+
+        Row(
+          children: [
+            Expanded(
+              child: _InspectionLocationChoice(
+                label: 'Your Location',
+                icon: Icons.home_outlined,
+                selected: inspectionLocationType == 'customer_location',
+                onTap: () => onLocationTypeChanged('customer_location'),
+              ),
+            ),
+            10.hGap,
+            Expanded(
+              child: _InspectionLocationChoice(
+                label: 'Inspection Center',
+                icon: Icons.location_city_outlined,
+                selected: inspectionLocationType == 'inspection_center',
+                onTap: () => onLocationTypeChanged('inspection_center'),
+              ),
+            ),
+          ],
+        ),
+
+        18.vGap,
+
+        CustomText(
+          'Location of visit',
+          fontSize: context.font.larger,
+          fontWeight: FontWeight.w600,
+        ),
+
+        10.vGap,
+
+        InkWell(
+          onTap: onSelectVisitCity,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+            decoration: BoxDecoration(
+              color: context.color.secondaryColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: context.color.borderColor),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.location_on_outlined,
+                  color: context.color.textLightColor,
+                ),
+                12.hGap,
+                Expanded(
+                  child: CustomText(
+                    hasLocation
+                        ? visitAreaController.text
+                        : inspectionLocationType == 'inspection_center'
+                        ? 'Select inspection center city'
+                        : 'Select visit city',
+                    color: hasLocation
+                        ? context.color.textDefaultColor
+                        : context.color.textLightColor,
+                    fontWeight: hasLocation ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: context.color.textLightColor,
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        if (hasLocation) ...[
           24.vGap,
+
           CustomText(
             'Select a date',
             fontSize: context.font.larger,
             fontWeight: FontWeight.w600,
           ),
+
           12.vGap,
+
           SizedBox(
             height: 116,
             child: ListView.separated(
@@ -667,6 +1030,7 @@ class _InspectionVisitStep extends StatelessWidget {
               separatorBuilder: (_, _) => 10.hGap,
               itemBuilder: (context, index) {
                 final date = availableDates[index];
+
                 return _DateSlotCard(
                   date: date,
                   isSelected: _isSameDay(selectedVisitDate, date),
@@ -675,13 +1039,17 @@ class _InspectionVisitStep extends StatelessWidget {
               },
             ),
           ),
+
           24.vGap,
+
           CustomText(
             'Select a time slot',
             fontSize: context.font.larger,
             fontWeight: FontWeight.w600,
           ),
+
           12.vGap,
+
           Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -695,6 +1063,62 @@ class _InspectionVisitStep extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _InspectionLocationChoice extends StatelessWidget {
+  const _InspectionLocationChoice({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
+        decoration: BoxDecoration(
+          color: selected
+              ? serviceAccentSurface(context)
+              : context.color.secondaryColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected
+                ? context.color.territoryColor
+                : context.color.borderColor,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              color: selected
+                  ? context.color.territoryColor
+                  : context.color.textLightColor,
+            ),
+            7.vGap,
+            CustomText(
+              label,
+              textAlign: TextAlign.center,
+              fontWeight: FontWeight.w600,
+              color: selected
+                  ? context.color.territoryColor
+                  : context.color.textDefaultColor,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1049,4 +1473,197 @@ bool _isSameDay(DateTime? left, DateTime right) {
   return left.year == right.year &&
       left.month == right.month &&
       left.day == right.day;
+}
+
+class _InspectionCheckoutStep extends StatelessWidget {
+  const _InspectionCheckoutStep({
+    required this.package,
+    required this.displayPrice,
+    required this.isQuoteLoading,
+    required this.selectedPaymentMethod,
+    required this.paymentMobileController,
+    required this.isSubmitting,
+    required this.onPaymentSelected,
+    required this.onPaymentMobileChanged,
+    required this.onPay,
+  });
+
+  final ServicePackageModel package;
+  final double? displayPrice;
+  final bool isQuoteLoading;
+  final String? selectedPaymentMethod;
+  final TextEditingController paymentMobileController;
+  final bool isSubmitting;
+  final ValueChanged<String> onPaymentSelected;
+  final ValueChanged<String> onPaymentMobileChanged;
+  final VoidCallback onPay;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = double.tryParse(package.price.trim()) ?? 0;
+    final finalPrice = displayPrice ?? fallback;
+    final amount = 'PKR ${finalPrice.toStringAsFixed(2)}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CustomText(
+          'Checkout',
+          fontSize: context.font.extraLarge,
+          fontWeight: FontWeight.w800,
+        ),
+        6.vGap,
+        CustomText(
+          'Review the inspection charges and select your payment method.',
+          color: context.color.textLightColor,
+          height: 1.4,
+        ),
+        18.vGap,
+
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: context.color.secondaryColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: context.color.borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CustomText(
+                package.name,
+                fontWeight: FontWeight.w700,
+                fontSize: context.font.large,
+              ),
+              14.vGap,
+              Row(
+                children: [
+                  Expanded(
+                    child: CustomText(
+                      'Service Charges',
+                      color: context.color.textLightColor,
+                    ),
+                  ),
+                  isQuoteLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : CustomText(
+                          amount,
+                          fontWeight: FontWeight.w800,
+                          fontSize: context.font.large,
+                        ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        22.vGap,
+
+        CustomText(
+          'Payment Method',
+          fontWeight: FontWeight.w700,
+          fontSize: context.font.large,
+        ),
+
+        12.vGap,
+
+        _InspectionPaymentOption(
+          title: 'Manual Bank Transfer',
+          subtitle:
+              'Send payment to the provided CA HUBB account and upload payment proof for approval',
+          icon: Icons.qr_code_2_rounded,
+          value: 'bankTransfer',
+          selectedValue: selectedPaymentMethod,
+          onTap: onPaymentSelected,
+        ),
+        14.vGap,
+
+        CustomText(
+          'Your request will remain pending until CA HUBB verifies your payment proof.',
+          textAlign: TextAlign.center,
+          fontSize: context.font.small,
+          color: context.color.textLightColor,
+        ),
+      ],
+    );
+  }
+}
+
+class _InspectionPaymentOption extends StatelessWidget {
+  const _InspectionPaymentOption({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.value,
+    required this.selectedValue,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final String value;
+  final String? selectedValue;
+  final ValueChanged<String> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = selectedValue == value;
+
+    return InkWell(
+      onTap: () => onTap(value),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: context.color.secondaryColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected
+                ? serviceSelectionColor(context)
+                : context.color.borderColor,
+            width: selected ? 1.8 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              color: selected
+                  ? serviceSelectionColor(context)
+                  : context.color.textLightColor,
+            ),
+            12.hGap,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CustomText(title, fontWeight: FontWeight.w700),
+                  4.vGap,
+                  CustomText(
+                    subtitle,
+                    fontSize: context.font.small,
+                    color: context.color.textLightColor,
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              selected
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: selected
+                  ? serviceSelectionColor(context)
+                  : context.color.textLightColor,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

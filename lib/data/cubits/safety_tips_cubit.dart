@@ -16,10 +16,7 @@ class FetchSafetyTipsSuccess extends FetchSafetyTipsListState {
   FetchSafetyTipsSuccess({required this.total, required this.tips});
 
   Map<String, dynamic> toMap() {
-    return {
-      'total': total,
-      'tips': tips.map((e) => e.toJson()).toList(),
-    };
+    return {'total': total, 'tips': tips.map((e) => e.toJson()).toList()};
   }
 
   factory FetchSafetyTipsSuccess.fromMap(Map<String, dynamic> map) {
@@ -47,16 +44,9 @@ class FetchSafetyTipsListCubit extends Cubit<FetchSafetyTipsListState> {
       emit(FetchSafetyTipsInProgress());
 
       DataOutput<SafetyTipsModel> result = await _repository.fetchTipsList();
-      emit(FetchSafetyTipsSuccess(
-        tips: result.modelList,
-        total: result.total,
-      ));
+      emit(FetchSafetyTipsSuccess(tips: result.modelList, total: result.total));
     } catch (e) {
-      emit(
-        FetchSafetyTipsFailure(
-          e.toString(),
-        ),
-      );
+      emit(FetchSafetyTipsFailure(e.toString()));
     }
   }
 

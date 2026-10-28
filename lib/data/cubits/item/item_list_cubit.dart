@@ -41,10 +41,67 @@ class ItemListCubit extends Cubit<ItemListState> {
 
       hasMore = result['has_more'] as bool;
 
-      emit(ItemListSuccess(items: result['data'] as List<ItemModel>));
+      final items = List<ItemModel>.from(result['data'] as List<ItemModel>)
+        ..sort((a, b) {
+          final aFeatured = a.isFeature == true ? 1 : 0;
+          final bFeatured = b.isFeature == true ? 1 : 0;
+          return bFeatured.compareTo(aFeatured);
+        });
+
+      emit(ItemListSuccess(items: items));
     } on Exception catch (e, stack) {
       log(e.toString(), name: 'getItemList');
       log('$stack', name: 'getItemList');
+      emit(ItemListFailure(errorMessage: e.toString()));
+    }
+  }
+
+  Future<void> getItemListForCategories({
+    required List<CategoryMetaData> metadatas,
+  }) async {
+    page = 1;
+    hasMore = false;
+
+    try {
+      emit(ItemListLoading());
+
+      if (metadatas.isEmpty) {
+        emit(ItemListSuccess(items: const []));
+        return;
+      }
+
+      final results = await Future.wait(
+        metadatas.map(
+          (metadata) => _repository.getItem(metadata: metadata, page: 1),
+        ),
+      );
+
+      final merged = <int, ItemModel>{};
+
+      for (final result in results) {
+        final items = List<ItemModel>.from(result['data'] as List<ItemModel>);
+
+        for (final item in items) {
+          final id = item.id;
+          if (id != null) {
+            merged[id] = item;
+          }
+        }
+      }
+
+      final items = merged.values.toList()
+        ..sort((a, b) {
+          final aFeatured = a.isFeature == true ? 1 : 0;
+          final bFeatured = b.isFeature == true ? 1 : 0;
+
+          return bFeatured.compareTo(aFeatured);
+        });
+
+      emit(ItemListSuccess(items: items));
+    } on Exception catch (e, stack) {
+      log(e.toString(), name: 'getItemListForCategories');
+      log('$stack', name: 'getItemListForCategories');
+
       emit(ItemListFailure(errorMessage: e.toString()));
     }
   }
@@ -60,14 +117,17 @@ class ItemListCubit extends Cubit<ItemListState> {
         page: page + 1,
       );
       hasMore = result['has_more'] as bool;
-      emit(
-        ItemListSuccess(
-          items: [
+      final items =
+          <ItemModel>[
             ...(state as ItemListSuccess).items,
             ...result['data'] as List<ItemModel>,
-          ],
-        ),
-      );
+          ]..sort((a, b) {
+            final aFeatured = a.isFeature == true ? 1 : 0;
+            final bFeatured = b.isFeature == true ? 1 : 0;
+            return bFeatured.compareTo(aFeatured);
+          });
+
+      emit(ItemListSuccess(items: items));
       ++page;
     } on Exception catch (e, stack) {
       log(e.toString(), name: 'loadMoreItems');

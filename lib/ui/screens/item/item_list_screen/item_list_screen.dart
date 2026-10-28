@@ -90,10 +90,6 @@ class _ItemListScreenState extends State<ItemListScreen> {
 
   void _getItems() {
     context.read<ItemListCubit>().getItemList(metadata: metadata);
-    if (_scrollController.hasClients &&
-        _scrollController.position.hasContentDimensions) {
-      _scrollController.jumpTo(0);
-    }
   }
 
   Widget _buildItemsShimmer(BuildContext context) {

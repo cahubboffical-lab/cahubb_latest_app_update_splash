@@ -57,10 +57,7 @@ class _PostedSinceFilterState extends State<PostedSinceFilterScreen>
             itemCount: widget.list.length,
             padding: EdgeInsets.zero,
             separatorBuilder: (context, index) {
-              return const Divider(
-                thickness: 1.2,
-                height: 10,
-              );
+              return const Divider(thickness: 1.2, height: 10);
             },
             itemBuilder: (context, index) {
               return ListTile(

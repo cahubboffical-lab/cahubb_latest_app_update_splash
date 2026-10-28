@@ -73,8 +73,7 @@ class ItemListBottomBar extends StatelessWidget {
                               Routes.filterScreen,
                               arguments: {
                                 'filter': metadata.filter,
-                                'showCategoryDropdown':
-                                    metadata is! CategoryMetaData,
+                                'showCategoryDropdown': true,
                                 if (metadata
                                     case CategoryMetaData categoryMetaData)
                                   ...categoryMetaData.additionalValuesForFilter,

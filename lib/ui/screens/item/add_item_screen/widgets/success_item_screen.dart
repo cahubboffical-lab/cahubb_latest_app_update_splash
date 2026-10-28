@@ -6,6 +6,7 @@ import 'package:eClassify/utils/custom_text.dart';
 import 'package:eClassify/utils/extensions/extensions.dart';
 import 'package:eClassify/utils/lottie_utility.dart';
 import 'package:flutter/material.dart';
+import 'package:eClassify/utils/ui_utils.dart';
 
 class SuccessItemScreen extends StatefulWidget {
   final ItemModel model;
@@ -129,7 +130,7 @@ class _SuccessItemScreenState extends State<SuccessItemScreen>
       child: Scaffold(
         body: Center(
           child: _isLoading
-              ? LottieUtility.getAsset(LottieAssets.loading)
+              ? UiUtils.progress()
               : _isSuccessShown
               ? Column(
                   mainAxisAlignment: MainAxisAlignment.center,

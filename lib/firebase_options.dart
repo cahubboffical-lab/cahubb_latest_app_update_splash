@@ -65,9 +65,10 @@ class DefaultFirebaseOptions {
     projectId: 'ca-hubb',
     databaseURL: 'https://ca-hubb-default-rtdb.firebaseio.com',
     storageBucket: 'ca-hubb.firebasestorage.app',
-    androidClientId: '124116953140-bijekbh7ksrlid7bk3rocl4c9dracfd0.apps.googleusercontent.com',
-    iosClientId: '124116953140-j45eoqgu6hr847v2n8hp7invmiiodtdu.apps.googleusercontent.com',
+    androidClientId:
+        '124116953140-bijekbh7ksrlid7bk3rocl4c9dracfd0.apps.googleusercontent.com',
+    iosClientId:
+        '124116953140-j45eoqgu6hr847v2n8hp7invmiiodtdu.apps.googleusercontent.com',
     iosBundleId: 'com.cahubb.pakistan',
   );
-
 }

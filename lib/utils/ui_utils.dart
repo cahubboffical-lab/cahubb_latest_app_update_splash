@@ -18,7 +18,6 @@ import 'package:eClassify/utils/extensions/extensions.dart';
 import 'package:eClassify/utils/extensions/lib/currency_formatter.dart';
 import 'package:eClassify/utils/helper_utils.dart';
 import 'package:eClassify/utils/hive_utils.dart';
-import 'package:eClassify/utils/lottie_utility.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
@@ -275,15 +274,26 @@ class UiUtils {
     double? height,
     Color color = territoryColor_,
   }) {
-    if (Constant.useLottieProgress) {
-      return LottieUtility.loadingIndicator(
-        width: width,
-        height: height,
-        color: color,
-      );
-    } else {
-      return CircularProgressIndicator(color: color);
-    }
+    return SizedBox(
+      width: width ?? 52,
+      height: height ?? 52,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox(
+            width: width ?? 50,
+            height: height ?? 50,
+            child: CircularProgressIndicator(strokeWidth: 2.5, color: color),
+          ),
+          Image.asset(
+            'assets/svg/Logo/ca_hubb_logo.png',
+            width: 30,
+            height: 30,
+            fit: BoxFit.contain,
+          ),
+        ],
+      ),
+    );
   }
 
   static SystemUiOverlayStyle getSystemUiOverlayStyle({

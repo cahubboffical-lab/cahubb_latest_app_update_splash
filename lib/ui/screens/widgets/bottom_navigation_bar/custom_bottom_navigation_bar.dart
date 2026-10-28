@@ -10,10 +10,7 @@ import 'package:flutter_svg/svg.dart';
 
 /// Custom Navigation bar that gives space to the centerDocked FAB button
 class CustomBottomNavigationBar extends StatefulWidget {
-  const CustomBottomNavigationBar({
-    required this.controller,
-    super.key,
-  });
+  const CustomBottomNavigationBar({required this.controller, super.key});
 
   final BottomNavigationController controller;
 
@@ -22,8 +19,7 @@ class CustomBottomNavigationBar extends StatefulWidget {
       _CustomBottomNavigationBarState();
 }
 
-class _CustomBottomNavigationBarState
-    extends State<CustomBottomNavigationBar> {
+class _CustomBottomNavigationBarState extends State<CustomBottomNavigationBar> {
   final items = [
     _BottomNavigationItem(
       icon: AppIcons.homeNav,
@@ -53,20 +49,20 @@ class _CustomBottomNavigationBarState
 
   @override
   Widget build(BuildContext context) {
-double bottomNavHeight = 78;
+    double bottomNavHeight = 78;
     if (Platform.isIOS) {
       bottomNavHeight += MediaQuery.paddingOf(context).bottom;
     }
 
     return SafeArea(
-  bottom: false,
+      bottom: false,
       child: Padding(
         padding: const EdgeInsets.only(top: 6),
         child: SizedBox(
           height: bottomNavHeight,
           child: Container(
             decoration: BoxDecoration(
-color: const Color(0xFF0F172A),
+              color: const Color(0xFF0F172A),
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(28),
                 topRight: Radius.circular(28),
@@ -148,13 +144,11 @@ class _BottomNavigationItemWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TextButton(
-    style: TextButton.styleFrom(
-  overlayColor: Colors.transparent,
-  padding: EdgeInsets.zero,
-  shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(0),
-  ),
-),
+      style: TextButton.styleFrom(
+        overlayColor: Colors.transparent,
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0)),
+      ),
       onPressed: onPressed,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -164,12 +158,10 @@ class _BottomNavigationItemWidget extends StatelessWidget {
             height: 24,
             width: 24,
             colorMapper: SvgColorMapper(),
-           colorFilter: ColorFilter.mode(
-  selected
-      ? const Color(0xFFC9A227)
-      : Colors.white70,
-  BlendMode.srcIn,
-),
+            colorFilter: ColorFilter.mode(
+              selected ? const Color(0xFFC9A227) : Colors.white70,
+              BlendMode.srcIn,
+            ),
           ),
 
           const SizedBox(height: 4),
@@ -178,8 +170,8 @@ class _BottomNavigationItemWidget extends StatelessWidget {
             item.label.translate(context),
             maxLines: 1,
             textAlign: TextAlign.center,
-color: Colors.white,
-                fontSize: 12,
+            color: Colors.white,
+            fontSize: 12,
           ),
         ],
       ),
