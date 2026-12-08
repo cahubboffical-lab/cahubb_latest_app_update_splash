@@ -5,10 +5,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 class UserDetailsCubit extends Cubit<UserDetailsState> {
   UserDetailsCubit()
-      : super(UserDetailsState(
-            user: HiveUtils.isUserAuthenticated()
-                ? HiveUtils.getUserDetails()
-                : null));
+    : super(
+        UserDetailsState(
+          user: HiveUtils.isUserAuthenticated()
+              ? HiveUtils.getUserDetails()
+              : null,
+        ),
+      );
 
   void fill(UserModel model) {
     emit(UserDetailsState(user: model));
@@ -26,15 +29,9 @@ class UserDetailsCubit extends Cubit<UserDetailsState> {
 class UserDetailsState {
   final UserModel? user;
 
-  UserDetailsState({
-    required this.user,
-  });
+  UserDetailsState({required this.user});
 
-  UserDetailsState copyWith({
-    UserModel? user,
-  }) {
-    return UserDetailsState(
-      user: user ?? this.user,
-    );
+  UserDetailsState copyWith({UserModel? user}) {
+    return UserDetailsState(user: user ?? this.user);
   }
 }

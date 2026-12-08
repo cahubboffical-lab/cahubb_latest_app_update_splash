@@ -1,3 +1,4 @@
+import 'package:eClassify/data/repositories/engagement/user_engagement_repository.dart';
 import 'package:eClassify/app/routes.dart';
 import 'package:eClassify/data/cubits/category/fetch_category_cubit.dart';
 import 'package:eClassify/data/model/category_model.dart';
@@ -8,6 +9,8 @@ import 'package:eClassify/utils/extensions/extensions.dart';
 import 'package:eClassify/utils/ui_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+final ValueNotifier<int> homeQuickFilterIndex = ValueNotifier<int>(0);
 
 class HomeSearchField extends StatefulWidget {
   const HomeSearchField({super.key});
@@ -115,6 +118,55 @@ class _HomeSearchFieldState extends State<HomeSearchField> {
 
   int _selectedIndex = 0;
 
+  String _normalize(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  _CategoryMatch? _findCategory(
+    List<CategoryModel> categories,
+    Set<String> candidates, {
+    bool rootOnly = false,
+    List<CategoryModel> prefixPath = const [],
+  }) {
+    final normalizedCandidates = candidates.map(_normalize).toSet();
+
+    for (final category in categories) {
+      final name = _normalize(category.name ?? '');
+      if (normalizedCandidates.contains(name)) {
+        return _CategoryMatch(category, [...prefixPath, category]);
+      }
+    }
+
+    if (rootOnly) return null;
+
+    for (final category in categories) {
+      final match = _findCategory(
+        category.children ?? const [],
+        normalizedCandidates,
+        prefixPath: [...prefixPath, category],
+      );
+
+      if (match != null) return match;
+    }
+
+    return null;
+  }
+
+  _CategoryMatch? _findParentForFilter(
+    FetchCategorySuccess categoryState,
+    _HomeQuickFilter filter,
+  ) {
+    final candidates = <String>{
+      filter.title,
+      if (filter.searchKeyword != null) filter.searchKeyword!,
+    };
+
+    if (filter.title == 'Motors') {
+      candidates.addAll({'Vehicles', 'Vehicle'});
+    }
+
+    return _findCategory(categoryState.categories, candidates, rootOnly: true);
+  }
+
   void _openSearch(
     BuildContext context, {
     _HomeQuickFilter? filter,
@@ -122,6 +174,7 @@ class _HomeSearchFieldState extends State<HomeSearchField> {
   }) {
     final selectedFilter = filter ?? _quickFilters[_selectedIndex];
     final categoryState = context.read<FetchCategoryCubit>().state;
+
     if (categoryState is! FetchCategorySuccess) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -131,24 +184,30 @@ class _HomeSearchFieldState extends State<HomeSearchField> {
       return;
     }
 
-    final parentMatch = _findCategory(categoryState.categories, {
-      selectedFilter.title,
-      ?selectedFilter.searchKeyword,
-    }, rootOnly: true);
+    final parentMatch = _findParentForFilter(categoryState, selectedFilter);
+
     if (parentMatch == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${selectedFilter.title} is unavailable.')),
-      );
       return;
     }
 
-    final childMatch = card == null
-        ? null
-        : _findCategory(parentMatch.category.children ?? const [], {
-            card.title,
-            card.label,
-            card.searchKeyword,
-          }, prefixPath: parentMatch.path);
+    _CategoryMatch? childMatch;
+
+    if (card != null) {
+      final cardCandidates = <String>{
+        card.title,
+        card.label,
+        card.searchKeyword,
+      };
+
+      childMatch = _findCategory(
+        parentMatch.category.children ?? const [],
+        cardCandidates,
+        prefixPath: parentMatch.path,
+      );
+
+      childMatch ??= _findCategory(categoryState.categories, cardCandidates);
+    }
+
     final selectedMatch = childMatch ?? parentMatch;
 
     Navigator.pushNamed(
@@ -161,41 +220,10 @@ class _HomeSearchFieldState extends State<HomeSearchField> {
             .map((category) => category.id.toString())
             .toList(),
         filter: ItemFilter(category: selectedMatch.category),
-        // If a matching child is not configured by the API, retain the
-        // selected parent category while applying the card keyword.
         search: card != null && childMatch == null ? card.searchKeyword : null,
       ),
     );
   }
-
-  _CategoryMatch? _findCategory(
-    List<CategoryModel> categories,
-    Set<String> candidates, {
-    bool rootOnly = false,
-    List<CategoryModel> prefixPath = const [],
-  }) {
-    final normalizedCandidates = candidates.map(_normalize).toSet();
-    for (final category in categories) {
-      final name = _normalize(category.name ?? '');
-      if (normalizedCandidates.contains(name)) {
-        return _CategoryMatch(category, [...prefixPath, category]);
-      }
-    }
-
-    if (rootOnly) return null;
-    for (final category in categories) {
-      final match = _findCategory(
-        category.children ?? const [],
-        normalizedCandidates,
-        prefixPath: [...prefixPath, category],
-      );
-      if (match != null) return match;
-    }
-    return null;
-  }
-
-  String _normalize(String value) =>
-      value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
   @override
   Widget build(BuildContext context) {
@@ -210,42 +238,44 @@ class _HomeSearchFieldState extends State<HomeSearchField> {
         border: Border.all(color: context.color.borderColor),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.0, end: 1.0),
-            duration: const Duration(milliseconds: 420),
-            curve: Curves.easeOutCubic,
-            builder: (context, value, child) {
-              return Opacity(
-                opacity: value,
-                child: Transform.translate(
-                  offset: Offset(0, (1 - value) * -12),
-                  child: child,
-                ),
-              );
-            },
-            child: Row(
-              children: List.generate(
-                _quickFilters.length,
-                (index) => Expanded(
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      end: index == _quickFilters.length - 1 ? 0 : 8,
-                    ),
-                    child: _FilterButton(
-                      title: _quickFilters[index].title,
-                      isSelected: index == _selectedIndex,
-                      onTap: () {
-                        setState(() => _selectedIndex = index);
-                        _openSearch(context, filter: _quickFilters[index]);
-                      },
-                    ),
+          Row(
+            children: List.generate(
+              _quickFilters.length,
+              (index) => Expanded(
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    end: index == _quickFilters.length - 1 ? 0 : 8,
+                  ),
+                  child: _FilterButton(
+                    title: _quickFilters[index].title,
+                    isSelected: index == _selectedIndex,
+                    onTap: () {
+                      if (_selectedIndex == index) return;
+
+                      setState(() {
+                        _selectedIndex = index;
+                      });
+
+                      homeQuickFilterIndex.value = index;
+
+                      const engagementRepository = UserEngagementRepository();
+
+                      if (index == 0) {
+                        engagementRepository.track('motors');
+                      } else if (index == 1) {
+                        engagementRepository.track('electronics');
+                      } else if (index == 2) {
+                        engagementRepository.track('property');
+                      }
+                    },
                   ),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -253,17 +283,8 @@ class _HomeSearchFieldState extends State<HomeSearchField> {
                   behavior: HitTestBehavior.translucent,
                   onTap: () => _openSearch(context),
                   child: IgnorePointer(
-                    ignoring: true,
                     child: TextField(
-                      autofocus: false,
-                      textAlignVertical: TextAlignVertical.center,
                       decoration: InputDecoration(
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(
-                            color: context.color.textLightColor,
-                          ),
-                        ),
                         hintText: selectedFilter.hint,
                         hintStyle: TextStyle(
                           color: context.color.textLightColor,
@@ -272,10 +293,10 @@ class _HomeSearchFieldState extends State<HomeSearchField> {
                           Icons.search,
                           color: context.color.territoryColor,
                         ),
-                        prefixIconConstraints: BoxConstraints.tight(
-                          const Size.square(38),
-                        ),
                         constraints: const BoxConstraints(maxHeight: 48),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
                   ),
@@ -285,19 +306,19 @@ class _HomeSearchFieldState extends State<HomeSearchField> {
               Material(
                 color: context.color.secondaryColor,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                   side: BorderSide(color: context.color.borderColor),
                 ),
                 child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
                   onTap: () {
                     UiUtils.checkUser(
+                      context: context,
                       onNotGuest: () {
                         Navigator.pushNamed(context, Routes.favoritesScreen);
                       },
-                      context: context,
                     );
                   },
-                  borderRadius: BorderRadius.circular(8),
                   child: SizedBox(
                     width: 48,
                     height: 48,
@@ -310,21 +331,20 @@ class _HomeSearchFieldState extends State<HomeSearchField> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 110,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 260),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
+          const SizedBox(height: 14),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: SizedBox(
+              key: ValueKey('${selectedFilter.title}-categories'),
+              height: 104,
               child: ListView.separated(
-                key: ValueKey(selectedFilter.title),
-                itemCount: selectedFilter.cards.length,
                 scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.zero,
+                physics: const BouncingScrollPhysics(),
+                itemCount: selectedFilter.cards.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
                   final card = selectedFilter.cards[index];
+
                   return _QuickProductCard(
                     card: card,
                     onTap: () => _openSearch(context, card: card),
@@ -347,67 +367,55 @@ class _CategoryMatch {
 }
 
 class _FilterButton extends StatelessWidget {
+  final String title;
+  final bool isSelected;
+  final VoidCallback onTap;
+
   const _FilterButton({
     required this.title,
     required this.isSelected,
     required this.onTap,
   });
 
-  final String title;
-  final bool isSelected;
-  final VoidCallback onTap;
-
   @override
   Widget build(BuildContext context) {
-    final selectedBackgroundColor = context.color.territoryColor;
-    final selectedTextColor = selectedBackgroundColor.computeLuminance() > 0.9
-        ? territoryColor_
-        : Colors.white;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return AnimatedScale(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutBack,
-      scale: isSelected ? 1.0 : 0.98,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: isSelected
-              ? context.color.territoryColor
-              : context.color.secondaryColor,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(
-            color: isSelected
-                ? Colors.transparent
-                : context.color.borderColor.withValues(alpha: 0.7),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isSelected ? 0.18 : 0.06),
-              blurRadius: isSelected ? 16 : 8,
-              offset: const Offset(0, 4),
+    final selectedBackground = isDark
+        ? const Color(0xFFF4F5F7)
+        : context.color.territoryColor;
+
+    final selectedText = isDark ? const Color(0xFF17263B) : Colors.white;
+
+    final unselectedText = context.color.textDefaultColor;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 54,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isSelected ? selectedBackground : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isSelected
+                  ? (isDark
+                        ? const Color(0xFFE2E5EA)
+                        : context.color.territoryColor)
+                  : Colors.transparent,
             ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(9),
-            onTap: onTap,
-            child: SizedBox(
-              height: 48,
-              child: Center(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: isSelected
-                        ? selectedTextColor
-                        : context.color.textDefaultColor,
-                    fontSize: context.font.normal,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+          ),
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+              color: isSelected ? selectedText : unselectedText,
             ),
           ),
         ),
@@ -452,72 +460,48 @@ class _QuickProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Tooltip(
-        message: card.title,
-        child: InkWell(
-          onTap: onTap,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: 92,
+        decoration: BoxDecoration(
+          color: context.color.secondaryColor,
           borderRadius: BorderRadius.circular(14),
-          child: Container(
-            width: 90,
-            height: 104,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: context.color.borderColor.withValues(alpha: 0.9),
+          border: Border.all(color: context.color.borderColor),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: context.color.territoryColor.withValues(alpha: 0.12),
               ),
-              gradient: LinearGradient(
-                begin: AlignmentDirectional.topStart,
-                end: AlignmentDirectional.bottomEnd,
-                colors: [
-                  context.color.secondaryColor,
-                  context.color.secondaryColor.withValues(alpha: 0.86),
-                ],
+              child: Icon(
+                card.icon,
+                size: 22,
+                color: context.color.territoryColor,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 2,
-                  offset: const Offset(0, 1),
-                ),
-              ],
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: context.color.territoryColor.withValues(alpha: 0.14),
-                  ),
-                  child: Icon(
-                    card.icon,
-                    size: 21,
-                    color: context.color.territoryColor,
-                  ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: Text(
+                card.label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: context.font.small - 1,
+                  fontWeight: FontWeight.w600,
+                  color: context.color.textDefaultColor,
                 ),
-                const SizedBox(height: 7),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(
-                    card.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: context.font.small - 1,
-                      fontWeight: FontWeight.w600,
-                      color: context.color.textDefaultColor.withValues(
-                        alpha: 0.9,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

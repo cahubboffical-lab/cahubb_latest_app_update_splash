@@ -12,28 +12,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
-  final String phoneNumber;
-  final String phoneCode;
-  final String regionCode;
-
   const ResetPasswordScreen({
     super.key,
-    required this.phoneNumber,
-    required this.phoneCode,
-    required this.regionCode,
+    required this.mode,
+    required this.resetToken,
+    this.email,
+    this.phoneNumber,
+    this.phoneCode,
+    this.regionCode,
   });
 
+  final String mode;
+  final String resetToken;
+  final String? email;
+  final String? phoneNumber;
+  final String? phoneCode;
+  final String? regionCode;
+
   static MaterialPageRoute route(RouteSettings settings) {
-    final args = settings.arguments as Map<String, dynamic>;
+    final args =
+        (settings.arguments as Map?)?.cast<String, dynamic>() ??
+        <String, dynamic>{};
+
     return MaterialPageRoute(
       settings: settings,
-      builder: (context) {
-        return ResetPasswordScreen(
-          phoneNumber: args['phoneNumber'] as String,
-          phoneCode: args['phoneCode'] as String,
-          regionCode: args['regionCode'] as String,
-        );
-      },
+      builder: (_) => ResetPasswordScreen(
+        mode: args['mode']?.toString() ?? 'phone',
+        resetToken: args['resetToken']?.toString() ?? '',
+        email: args['email']?.toString(),
+        phoneNumber: args['phoneNumber']?.toString(),
+        phoneCode: args['phoneCode']?.toString(),
+        regionCode: args['regionCode']?.toString(),
+      ),
     );
   }
 
@@ -42,12 +52,12 @@ class ResetPasswordScreen extends StatefulWidget {
 }
 
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
-  final TextEditingController _newPasswordController = TextEditingController();
-  final TextEditingController _confirmPasswordController =
-      TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  bool isNewPasswordObscure = true;
-  bool isConfirmPasswordObscure = true;
+  final _newPasswordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+
+  bool _hidePassword = true;
+  bool _hideConfirmPassword = true;
 
   @override
   void dispose() {
@@ -64,145 +74,131 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     if (value == null || value.isEmpty) {
       return 'Please confirm your password';
     }
+
     if (value != _newPasswordController.text) {
       return 'Passwords do not match';
     }
+
     return null;
   }
 
-  Future<void> _resetPassword() async {
+  void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
     context.read<ResetPasswordCubit>().resetPassword(
+      mode: widget.mode,
+      resetToken: widget.resetToken,
+      newPassword: _newPasswordController.text.trim(),
+      email: widget.email,
       phoneNumber: widget.phoneNumber,
       countryCode: widget.phoneCode,
-      newPassword: _newPasswordController.text.trim(),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      child: AnnotatedSafeArea(
-        isAnnotated: true,
-        navigationBarColor: context.color.backgroundColor,
-        statusBarColor: context.color.backgroundColor,
-        child: Scaffold(
-          backgroundColor: context.color.backgroundColor,
-          body: BlocConsumer<ResetPasswordCubit, ResetPasswordState>(
-            listener: (context, state) {
-              if (state is ResetPasswordInProgress) {
-                LoadingWidgets.showLoader(context);
-              }
+    return Scaffold(
+      backgroundColor: context.color.backgroundColor,
+      body: SafeArea(
+        child: BlocConsumer<ResetPasswordCubit, ResetPasswordState>(
+          listener: (context, state) {
+            if (state is ResetPasswordInProgress) {
+              LoadingWidgets.showLoader(context);
+            } else {
+              LoadingWidgets.hideLoader(context);
+            }
 
-              if (state is ResetPasswordSuccess) {
-                LoadingWidgets.hideLoader(context);
-
-                HelperUtils.showSnackBarMessage(
-                  context,
-                  "passwordResetSuccessfully".translate(context),
-                  type: MessageType.success,
-                );
-
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  Routes.main,
-                  (route) => false,
-                  arguments: {'from': 'login'},
-                );
-              }
-
-              if (state is ResetPasswordFailure) {
-                LoadingWidgets.hideLoader(context);
-                HelperUtils.showSnackBarMessage(
-                  context,
-                  state.errorMessage,
-                  type: MessageType.error,
-                );
-              }
-            },
-            builder: (context, resetPasswordState) {
-              return SingleChildScrollView(
-                padding: EdgeInsets.only(
-                  left: 20,
-                  right: 20,
-                  top: MediaQuery.of(context).padding.top + 40,
-                ),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CustomText(
-                        "resetPassword".translate(context),
-                        fontSize: context.font.extraLarge,
-                        fontWeight: FontWeight.w600,
-                        color: context.color.textDefaultColor,
-                      ),
-                      const SizedBox(height: 12),
-                      CustomText(
-                        "createNewPasswordForYourAccount".translate(context),
-                        fontSize: context.font.normal,
-                        color: context.color.textLightColor,
-                      ),
-                      const SizedBox(height: 40),
-                      CustomTextFormField(
-                        hintText: "newPassword".translate(context),
-                        controller: _newPasswordController,
-                        validatorFunction: _validatePassword,
-                        obscureText: isNewPasswordObscure,
-                        suffix: IconButton(
-                          onPressed: () {
-                            setState(() {
-                              isNewPasswordObscure = !isNewPasswordObscure;
-                            });
-                          },
-                          icon: Icon(
-                            !isNewPasswordObscure
-                                ? Icons.visibility
-                                : Icons.visibility_off,
-                            color: context.color.textColorDark.withValues(
-                              alpha: 0.3,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      CustomTextFormField(
-                        hintText: "confirmPassword".translate(context),
-                        controller: _confirmPasswordController,
-                        validatorFunction: _validateConfirmPassword,
-                        obscureText: isConfirmPasswordObscure,
-                        suffix: IconButton(
-                          onPressed: () {
-                            setState(() {
-                              isConfirmPasswordObscure =
-                                  !isConfirmPasswordObscure;
-                            });
-                          },
-                          icon: Icon(
-                            !isConfirmPasswordObscure
-                                ? Icons.visibility
-                                : Icons.visibility_off,
-                            color: context.color.textColorDark.withValues(
-                              alpha: 0.3,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 40),
-                      UiUtils.buildButton(
-                        context,
-                        buttonTitle: "resetPassword".translate(context),
-                        radius: 8,
-                        onPressed: _resetPassword,
-                      ),
-                    ],
-                  ),
-                ),
+            if (state is ResetPasswordSuccess) {
+              HelperUtils.showSnackBarMessage(
+                context,
+                'Password reset successfully. Please login with your new password.',
+                type: MessageType.success,
               );
-            },
-          ),
+
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                Routes.login,
+                (route) => false,
+                arguments: {if (widget.mode == 'email') 'email': widget.email},
+              );
+            }
+
+            if (state is ResetPasswordFailure) {
+              HelperUtils.showSnackBarMessage(
+                context,
+                state.errorMessage,
+                type: MessageType.error,
+              );
+            }
+          },
+          builder: (context, state) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 45, 20, 30),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CustomText(
+                      'Create new password',
+                      fontSize: context.font.extraLarge,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    const SizedBox(height: 10),
+                    CustomText(
+                      'Enter a new password for your CA HUBB account.',
+                      color: context.color.textLightColor,
+                    ),
+                    const SizedBox(height: 36),
+                    CustomTextFormField(
+                      hintText: 'New Password',
+                      controller: _newPasswordController,
+                      validatorFunction: _validatePassword,
+                      obscureText: _hidePassword,
+                      suffix: IconButton(
+                        onPressed: () {
+                          setState(() {
+                            _hidePassword = !_hidePassword;
+                          });
+                        },
+                        icon: Icon(
+                          _hidePassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    CustomTextFormField(
+                      hintText: 'Confirm Password',
+                      controller: _confirmPasswordController,
+                      validatorFunction: _validateConfirmPassword,
+                      obscureText: _hideConfirmPassword,
+                      suffix: IconButton(
+                        onPressed: () {
+                          setState(() {
+                            _hideConfirmPassword = !_hideConfirmPassword;
+                          });
+                        },
+                        icon: Icon(
+                          _hideConfirmPassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 34),
+                    UiUtils.buildButton(
+                      context,
+                      buttonTitle: 'Save New Password',
+                      radius: 10,
+                      onPressed: _submit,
+                      isInProgress: state is ResetPasswordInProgress,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

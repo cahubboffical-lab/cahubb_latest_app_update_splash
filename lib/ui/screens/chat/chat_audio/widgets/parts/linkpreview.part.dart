@@ -3,11 +3,7 @@ part of "../chat_widget.dart";
 class LinkPreviw extends StatefulWidget {
   final String link;
   final AsyncSnapshot snapshot;
-  const LinkPreviw({
-    super.key,
-    required this.snapshot,
-    required this.link,
-  });
+  const LinkPreviw({super.key, required this.snapshot, required this.link});
 
   @override
   State<LinkPreviw> createState() => _LinkPreviwState();
@@ -26,50 +22,57 @@ class _LinkPreviwState extends State<LinkPreviw> {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () async {
-        await launchUrl(Uri.parse(widget.link),
-            mode: LaunchMode.externalApplication);
+        await launchUrl(
+          Uri.parse(widget.link),
+          mode: LaunchMode.externalApplication,
+        );
       },
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
-            color: context.color.territoryColor),
+          borderRadius: BorderRadius.circular(4),
+          color: context.color.territoryColor,
+        ),
         child: Padding(
           padding: const EdgeInsets.all(3.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ValueListenableBuilder(
-                  valueListenable: _errorChecker,
-                  builder: (context, value, child) {
-                    if (value == true) {
-                      return const SizedBox.shrink();
-                    }
+                valueListenable: _errorChecker,
+                builder: (context, value, child) {
+                  if (value == true) {
+                    return const SizedBox.shrink();
+                  }
 
-                    return AspectRatio(
-                      aspectRatio: 1 / 0.5,
-                      child: Image.network(
-                        (widget.snapshot.data as Metadata).image!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          WidgetsBinding.instance
-                              .addPostFrameCallback((timeStamp) {
-                            _errorChecker.value = true;
-                          });
-                          return const SizedBox.shrink();
-                        },
-                      ),
-                    );
-                  }),
+                  return AspectRatio(
+                    aspectRatio: 1 / 0.5,
+                    child: Image.network(
+                      (widget.snapshot.data as Metadata).image!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        WidgetsBinding.instance.addPostFrameCallback((
+                          timeStamp,
+                        ) {
+                          _errorChecker.value = true;
+                        });
+                        return const SizedBox.shrink();
+                      },
+                    ),
+                  );
+                },
+              ),
               CustomText(
                 (widget.snapshot.data as Metadata).title ?? "",
                 color: context.color.primaryColor.withValues(alpha: 0.9),
                 fontSize: context.font.small,
               ),
-              CustomText((widget.snapshot.data as Metadata).desc ?? "",
-                  maxLines: 1,
-                  color: context.color.primaryColor.withValues(alpha: 0.8),
-                  fontSize: context.font.smaller),
+              CustomText(
+                (widget.snapshot.data as Metadata).desc ?? "",
+                maxLines: 1,
+                color: context.color.primaryColor.withValues(alpha: 0.8),
+                fontSize: context.font.smaller,
+              ),
             ],
           ),
         ),

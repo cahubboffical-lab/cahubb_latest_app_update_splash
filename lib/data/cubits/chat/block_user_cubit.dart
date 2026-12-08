@@ -1,5 +1,3 @@
-
-
 import 'package:eClassify/data/repositories/chat_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -12,17 +10,13 @@ class BlockUserInProgress extends BlockUserState {}
 class BlockUserSuccess extends BlockUserState {
   final dynamic message;
 
-  BlockUserSuccess({
-    required this.message,
-  });
+  BlockUserSuccess({required this.message});
 }
 
 class BlockUserFail extends BlockUserState {
   dynamic error;
 
-  BlockUserFail({
-    required this.error,
-  });
+  BlockUserFail({required this.error});
 }
 
 class BlockUserCubit extends Cubit<BlockUserState> {

@@ -29,6 +29,7 @@ import 'package:eClassify/utils/log.dart';
 import 'package:eClassify/utils/slug_formatter.dart';
 import 'package:eClassify/utils/ui_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
@@ -74,6 +75,9 @@ class _AddItemDetailsState extends CloudState<AddItemDetails>
   final TextEditingController adPriceController = TextEditingController();
   final TextEditingController adAdditionalDetailsController =
       TextEditingController();
+
+  File? _selectedVideoFile;
+
   final TextEditingController minSalaryController = TextEditingController();
   final TextEditingController maxSalaryController = TextEditingController();
   final PhoneInputController phoneInputController = PhoneInputController();
@@ -459,6 +463,8 @@ class _AddItemDetailsState extends CloudState<AddItemDetails>
                         "contact": phoneInputController.phoneNumber,
                         "region_code": phoneInputController.regionCode,
                         "video_link": adAdditionalDetailsController.text,
+                        if (_selectedVideoFile != null)
+                          "_video_file_path": _selectedVideoFile!.path,
                         if (widget.isEdit ?? false)
                           "delete_item_image_id": deleteItemImageList.join(','),
                         "all_category_ids": (widget.isEdit ?? false)
@@ -732,20 +738,109 @@ class _AddItemDetailsState extends CloudState<AddItemDetails>
                   SizedBox(height: 10),
                   PhoneInput(controller: phoneInputController, required: false),
                   SizedBox(height: 10),
-                  CustomText("videoLink".translate(context)),
-                  SizedBox(height: 10),
-                  CustomTextFormField(
-                    controller: adAdditionalDetailsController,
-                    validator: CustomTextFieldValidator.url,
-                    hintText: "videoUrlAddHint".translate(context),
-                    hintTextStyle: TextStyle(
-                      color: context.color.textDefaultColor.withValues(
-                        alpha: 0.5,
+                  const SizedBox(height: 10),
+                  CustomText("Video", fontWeight: FontWeight.w600),
+                  const SizedBox(height: 10),
+                  InkWell(
+                    onTap: _pickVideoFromGallery,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
                       ),
-                      fontSize: context.font.normal,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: context.color.textLightColor.withValues(
+                            alpha: 0.20,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.video_library_outlined,
+                            color: context.color.territoryColor,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: CustomText(
+                              _selectedVideoFile == null
+                                  ? ((widget.isEdit ?? false) &&
+                                            adAdditionalDetailsController.text
+                                                .trim()
+                                                .isNotEmpty
+                                        ? "Current video attached - tap to replace"
+                                        : "Select video from gallery")
+                                  : _selectedVideoFile!.path
+                                        .split(Platform.pathSeparator)
+                                        .last,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded),
+                        ],
+                      ),
                     ),
                   ),
-                  SizedBox(height: 15),
+                  if (_selectedVideoFile != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: context.color.secondaryColor,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: context.color.textLightColor.withValues(
+                            alpha: 0.15,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            tooltip: "Preview video",
+                            onPressed: () {
+                              showDialog(
+                                context: context,
+                                builder: (_) => Dialog(
+                                  backgroundColor: Colors.black,
+                                  child: _LocalVideoPreview(
+                                    file: _selectedVideoFile!,
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: Icon(
+                              Icons.play_circle_fill_rounded,
+                              size: 42,
+                              color: context.color.territoryColor,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: CustomText(
+                              "Preview selected video",
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: "Remove video",
+                            onPressed: () {
+                              setState(() {
+                                _selectedVideoFile = null;
+                              });
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 15),
                   CustomText(
                     "${"adSlug".translate(context)}\t(${"englishOnlyLbl".translate(context)})",
                   ),
@@ -785,6 +880,41 @@ class _AddItemDetailsState extends CloudState<AddItemDetails>
       Navigator.pop(context);
     }
     setState(() {});
+  }
+
+  Future<void> _pickVideoFromGallery() async {
+    try {
+      final picked = await ImagePicker().pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: const Duration(minutes: 3),
+      );
+
+      if (picked == null) return;
+
+      final file = File(picked.path);
+
+      // Backend limit is 50 MB.
+      final bytes = await file.length();
+      if (bytes > 50 * 1024 * 1024) {
+        if (mounted) {
+          HelperUtils.showSnackBarMessage(
+            context,
+            "Video size must be 50 MB or less",
+          );
+        }
+        return;
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _selectedVideoFile = file;
+      });
+    } catch (e) {
+      if (mounted) {
+        HelperUtils.showSnackBarMessage(context, "Unable to select video");
+      }
+    }
   }
 
   Future<void> showImageSourceDialog(
@@ -1204,6 +1334,8 @@ class _AddItemDetailsState extends CloudState<AddItemDetails>
       "contact": phoneInputController.phoneNumber,
       "region_code": phoneInputController.regionCode,
       "video_link": adAdditionalDetailsController.text,
+      if (_selectedVideoFile != null)
+        "_video_file_path": _selectedVideoFile!.path,
       if (widget.isEdit ?? false)
         "delete_item_image_id": deleteItemImageList.join(','),
       "all_category_ids": (widget.isEdit ?? false)
@@ -1213,5 +1345,75 @@ class _AddItemDetailsState extends CloudState<AddItemDetails>
       if (isJobCategory()) "max_salary": maxSalaryController.text,
       "translations": _buildTranslationsJson(),
     });
+  }
+}
+
+class _LocalVideoPreview extends StatefulWidget {
+  const _LocalVideoPreview({required this.file});
+
+  final File file;
+
+  @override
+  State<_LocalVideoPreview> createState() => _LocalVideoPreviewState();
+}
+
+class _LocalVideoPreviewState extends State<_LocalVideoPreview> {
+  late final VideoPlayerController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.file(widget.file)
+      ..initialize().then((_) {
+        if (!mounted) return;
+        setState(() {});
+        _controller.play();
+      });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_controller.value.isInitialized) {
+      return const SizedBox(
+        height: 240,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return AspectRatio(
+      aspectRatio: _controller.value.aspectRatio == 0
+          ? 16 / 9
+          : _controller.value.aspectRatio,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          VideoPlayer(_controller),
+          IconButton(
+            onPressed: () {
+              setState(() {
+                if (_controller.value.isPlaying) {
+                  _controller.pause();
+                } else {
+                  _controller.play();
+                }
+              });
+            },
+            iconSize: 54,
+            color: Colors.white,
+            icon: Icon(
+              _controller.value.isPlaying
+                  ? Icons.pause_circle_filled
+                  : Icons.play_circle_fill,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

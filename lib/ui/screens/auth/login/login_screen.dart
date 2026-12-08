@@ -478,15 +478,10 @@ class LoginScreenState extends State<LoginScreen> {
                   );
                   return;
                 }
-                context.read<AuthenticationCubit>().setData(
-                  payload: EmailLoginPayload(
-                    email: _emailController.text,
-                    password: _passwordController.text,
-                    type: EmailLoginType.login,
-                  ),
-                  type: AuthenticationType.email,
+                context.read<LoginCubit>().loginWithEmailPassword(
+                  email: _emailController.text.trim(),
+                  password: _passwordController.text,
                 );
-                context.read<AuthenticationCubit>().authenticate();
               },
               buttonTitle: 'signIn'.translate(context),
               radius: 10,
@@ -758,15 +753,10 @@ class LoginScreenState extends State<LoginScreen> {
                 );
                 return;
               }
-              context.read<AuthenticationCubit>().setData(
-                payload: EmailLoginPayload(
-                  email: _emailController.text,
-                  password: _passwordController.text,
-                  type: EmailLoginType.login,
-                ),
-                type: AuthenticationType.email,
+              context.read<LoginCubit>().loginWithEmailPassword(
+                email: _emailController.text.trim(),
+                password: _passwordController.text,
               );
-              context.read<AuthenticationCubit>().authenticate();
             },
             buttonTitle: "signIn".translate(context),
             radius: 8,

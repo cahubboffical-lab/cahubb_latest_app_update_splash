@@ -1,5 +1,3 @@
-
-
 import 'package:eClassify/data/repositories/chat_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -12,17 +10,13 @@ class UnblockUserInProgress extends UnblockUserState {}
 class UnblockUserSuccess extends UnblockUserState {
   final dynamic message;
 
-  UnblockUserSuccess({
-    required this.message,
-  });
+  UnblockUserSuccess({required this.message});
 }
 
 class UnblockUserFail extends UnblockUserState {
   dynamic error;
 
-  UnblockUserFail({
-    required this.error,
-  });
+  UnblockUserFail({required this.error});
 }
 
 class UnblockUserCubit extends Cubit<UnblockUserState> {
@@ -34,8 +28,9 @@ class UnblockUserCubit extends Cubit<UnblockUserState> {
     try {
       emit(UnblockUserInProgress());
 
-      var result =
-          await _chatRepository.unBlockUserApi(blockUserId: blockUserId);
+      var result = await _chatRepository.unBlockUserApi(
+        blockUserId: blockUserId,
+      );
 
       emit(UnblockUserSuccess(message: result['message']));
     } catch (e) {

@@ -56,8 +56,9 @@ class FetchMyFeaturedItemsCubit extends Cubit<FetchMyFeaturedItemsState> {
     try {
       emit(FetchMyFeaturedItemsInProgress());
 
-      DataOutput<ItemModel> result =
-          await _itemRepository.fetchMyFeaturedItems(page: 1);
+      DataOutput<ItemModel> result = await _itemRepository.fetchMyFeaturedItems(
+        page: 1,
+      );
 
       emit(
         FetchMyFeaturedItemsSuccess(
@@ -79,8 +80,9 @@ class FetchMyFeaturedItemsCubit extends Cubit<FetchMyFeaturedItemsState> {
           (state as FetchMyFeaturedItemsSuccess).itemModel;
       itemModel.removeWhere((element) => element.id == id);
 
-      emit((state as FetchMyFeaturedItemsSuccess)
-          .copyWith(itemModel: itemModel));
+      emit(
+        (state as FetchMyFeaturedItemsSuccess).copyWith(itemModel: itemModel),
+      );
     }
   }
 
@@ -90,26 +92,34 @@ class FetchMyFeaturedItemsCubit extends Cubit<FetchMyFeaturedItemsState> {
         if ((state as FetchMyFeaturedItemsSuccess).isLoadingMore) {
           return;
         }
-        emit((state as FetchMyFeaturedItemsSuccess)
-            .copyWith(isLoadingMore: true));
-        DataOutput<ItemModel> result =
-            await _itemRepository.fetchMyFeaturedItems(
-          page: (state as FetchMyFeaturedItemsSuccess).page + 1,
+        emit(
+          (state as FetchMyFeaturedItemsSuccess).copyWith(isLoadingMore: true),
         );
+        DataOutput<ItemModel> result = await _itemRepository
+            .fetchMyFeaturedItems(
+              page: (state as FetchMyFeaturedItemsSuccess).page + 1,
+            );
 
         FetchMyFeaturedItemsSuccess itemModelState =
             (state as FetchMyFeaturedItemsSuccess);
         itemModelState.itemModel.addAll(result.modelList);
-        emit(FetchMyFeaturedItemsSuccess(
+        emit(
+          FetchMyFeaturedItemsSuccess(
             isLoadingMore: false,
             loadingMoreError: false,
             itemModel: itemModelState.itemModel,
             page: (state as FetchMyFeaturedItemsSuccess).page + 1,
-            total: result.total));
+            total: result.total,
+          ),
+        );
       }
     } catch (e) {
-      emit((state as FetchMyFeaturedItemsSuccess)
-          .copyWith(isLoadingMore: false, loadingMoreError: true));
+      emit(
+        (state as FetchMyFeaturedItemsSuccess).copyWith(
+          isLoadingMore: false,
+          loadingMoreError: true,
+        ),
+      );
     }
   }
 

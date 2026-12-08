@@ -24,8 +24,8 @@ final appThemeData = {
     fontFamily: _CommonThemeProperties.fontFamily,
 
     // Text selection theme configuration
-    textSelectionTheme: const TextSelectionThemeData(
-      selectionColor: territoryColor_,
+    textSelectionTheme: TextSelectionThemeData(
+      selectionColor: territoryColor_.withValues(alpha: 0.28),
       cursorColor: territoryColor_,
       selectionHandleColor: territoryColor_,
     ),
@@ -61,9 +61,9 @@ final appThemeData = {
     fontFamily: _CommonThemeProperties.fontFamily,
 
     // Text selection theme configuration
-    textSelectionTheme: const TextSelectionThemeData(
+    textSelectionTheme: TextSelectionThemeData(
       selectionHandleColor: territoryColorDark,
-      selectionColor: territoryColorDark,
+      selectionColor: territoryColorDark.withValues(alpha: 0.38),
       cursorColor: territoryColorDark,
     ),
 

@@ -7,10 +7,7 @@ import 'package:flutter/services.dart';
 
 class FullScreenImageView extends StatefulWidget {
   final ImageProvider provider;
-  const FullScreenImageView({
-    super.key,
-    required this.provider,
-  });
+  const FullScreenImageView({super.key, required this.provider});
 
   @override
   State<FullScreenImageView> createState() => _FullScreenImageViewState();
@@ -25,8 +22,9 @@ class _FullScreenImageViewState extends State<FullScreenImageView> {
       },
       child: AnnotatedRegion(
         value: SystemUiOverlayStyle(
-            systemNavigationBarDividerColor: Colors.transparent,
-            statusBarColor: Colors.black.withValues(alpha: 0)),
+          systemNavigationBarDividerColor: Colors.transparent,
+          statusBarColor: Colors.black.withValues(alpha: 0),
+        ),
         child: Scaffold(
           extendBodyBehindAppBar: true,
           appBar: AppBar(
@@ -46,14 +44,19 @@ class _FullScreenImageViewState extends State<FullScreenImageView> {
                     image: widget.provider,
                     errorBuilder: (context, error, stackTrace) {
                       return Container(
-                          width: 100,
-                          height: 100,
-                          decoration: BoxDecoration(
-                              color: context.color.territoryColor
-                                  .withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(10)),
-                          child: UiUtils.getSvg(AppIcons.placeHolder,
-                              color: context.color.territoryColor));
+                        width: 100,
+                        height: 100,
+                        decoration: BoxDecoration(
+                          color: context.color.territoryColor.withValues(
+                            alpha: 0.2,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: UiUtils.getSvg(
+                          AppIcons.placeHolder,
+                          color: context.color.territoryColor,
+                        ),
+                      );
                     },
                     loadingBuilder: (context, child, loadingProgress) {
                       if (loadingProgress == null) return child;
@@ -61,7 +64,10 @@ class _FullScreenImageViewState extends State<FullScreenImageView> {
                       return FittedBox(
                         fit: BoxFit.none,
                         child: SizedBox(
-                            width: 50, height: 50, child: UiUtils.progress()),
+                          width: 50,
+                          height: 50,
+                          child: UiUtils.progress(),
+                        ),
                       );
                     },
                   ),

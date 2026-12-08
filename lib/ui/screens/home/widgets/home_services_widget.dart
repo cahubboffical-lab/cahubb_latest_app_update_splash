@@ -1,3 +1,4 @@
+import 'package:eClassify/data/repositories/engagement/user_engagement_repository.dart';
 import 'package:eClassify/data/repositories/service_packages_repository.dart';
 import 'package:eClassify/app/routes.dart';
 import 'package:eClassify/ui/theme/service_theme_utils.dart';
@@ -30,40 +31,48 @@ class _HomeServicesWidgetState extends State<HomeServicesWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.fromLTRB(14, 18, 14, 16),
-      decoration: BoxDecoration(
-        color: serviceSurface(context, lightAlpha: 0.08, darkAlpha: 0.18),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.color.borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CustomText(
-            'Explore CA Hubb Services',
-            fontSize: context.font.large,
-            fontWeight: FontWeight.w700,
-            color: context.color.textDefaultColor,
-          ),
-          14.vGap,
-          _FeaturedServicesGrid(items: _featuredServices),
-          12.vGap,
-          SizedBox(
-            height: 120,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: _scrollableServices.length,
-              separatorBuilder: (_, _) => 10.hGap,
-              itemBuilder: (context, index) {
-                return _CompactServiceCard(item: _scrollableServices[index]);
-              },
+    return MediaQuery(
+      // CA_HUBB_SERVICE_TEXT_SCALE_FIX
+      // Fixed-size dashboard service tiles must not overflow on phones
+      // using enlarged system text/display settings.
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: const TextScaler.linear(1.0)),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.fromLTRB(14, 18, 14, 16),
+        decoration: BoxDecoration(
+          color: serviceSurface(context, lightAlpha: 0.08, darkAlpha: 0.18),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: context.color.borderColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CustomText(
+              'Explore CA Hubb Services',
+              fontSize: context.font.large,
+              fontWeight: FontWeight.w700,
+              color: context.color.textDefaultColor,
             ),
-          ),
-        ],
+            14.vGap,
+            _FeaturedServicesGrid(items: _featuredServices),
+            12.vGap,
+            SizedBox(
+              height: 120,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemCount: _scrollableServices.length,
+                separatorBuilder: (_, _) => 10.hGap,
+                itemBuilder: (context, index) {
+                  return _CompactServiceCard(item: _scrollableServices[index]);
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -139,6 +148,18 @@ class HomeServiceItem {
 void _openService(BuildContext context, HomeServiceItem item) {
   final routeName = item.routeName;
   if (routeName == null) return;
+
+  String? engagementKey;
+
+  if (routeName == Routes.carInspectionServiceScreen) {
+    engagementKey = 'car_inspection';
+  } else if (routeName == Routes.carFinanceScreen) {
+    engagementKey = 'car_finance';
+  }
+
+  if (engagementKey != null) {
+    const UserEngagementRepository().track(engagementKey);
+  }
   if (!item.requiresAuthentication) {
     Navigator.pushNamed(context, routeName, arguments: {'title': item.title});
     return;
@@ -193,7 +214,7 @@ class _FeaturedServicesGrid extends StatelessWidget {
                   ),
                   10.vGap,
                   Expanded(
-                    flex: 2,
+                    flex: 3,
                     child: _FeaturedServiceCard(
                       item: sideCards.last,
                       imageHeight: 28,
@@ -229,7 +250,10 @@ class _FeaturedServiceCard extends StatelessWidget {
       onTap: item.routeName == null ? null : () => _openService(context, item),
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: isPlaceholder ? 6 : 10,
+        ),
         decoration: BoxDecoration(
           color: context.color.secondaryColor,
           borderRadius: BorderRadius.circular(10),

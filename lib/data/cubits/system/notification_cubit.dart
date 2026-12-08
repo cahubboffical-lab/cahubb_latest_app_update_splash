@@ -25,13 +25,9 @@ class NotificationSetFailure extends NotificationState {
 class NotificationCubit extends Cubit<NotificationState> {
   NotificationCubit() : super(NotificationInitial());
 
-  void getNotification(
-    BuildContext context,
-  ) {
+  void getNotification(BuildContext context) {
     emit(NotificationSetProgress());
-    getNotificationFromDb(
-      context,
-    )
+    getNotificationFromDb(context)
         .then((value) => emit(NotificationSetSuccess(value)))
         .catchError((e) => emit(NotificationSetFailure(e.toString())));
   }
@@ -48,8 +44,9 @@ class NotificationCubit extends Cubit<NotificationState> {
 
     if (!response[Api.error]) {
       List list = response['data'];
-      notificationList =
-          list.map((model) => NotificationData.fromJson(model)).toList();
+      notificationList = list
+          .map((model) => NotificationData.fromJson(model))
+          .toList();
     } else {
       throw CustomException(response[Api.message]);
     }

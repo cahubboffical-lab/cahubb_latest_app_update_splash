@@ -1,4 +1,4 @@
-﻿import 'package:eClassify/data/model/user/verification_request_model.dart';
+import 'package:eClassify/data/model/user/verification_request_model.dart';
 import 'package:eClassify/data/repositories/seller/seller_verification_field_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -30,8 +30,8 @@ class FetchVerificationRequestsCubit
   void fetchVerificationRequests() async {
     try {
       emit(FetchVerificationRequestInProgress());
-      VerificationRequestModel result =
-          await repository.getVerificationRequest();
+      VerificationRequestModel result = await repository
+          .getVerificationRequest();
       emit(FetchVerificationRequestSuccess(result));
     } catch (e) {
       emit(FetchVerificationRequestFail(e.toString()));

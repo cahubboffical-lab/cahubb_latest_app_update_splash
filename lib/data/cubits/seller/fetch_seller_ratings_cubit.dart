@@ -85,27 +85,36 @@ class FetchSellerRatingsCubit extends Cubit<FetchSellerRatingsState> {
           return;
         }
         emit(
-            (state as FetchSellerRatingsSuccess).copyWith(isLoadingMore: true));
-        DataOutput<UserRatings> result =
-            await _sellerRatingsRepository.fetchSellerRatingsAllRatings(
-                page: (state as FetchSellerRatingsSuccess).page + 1,
-                sellerId: sellerId);
+          (state as FetchSellerRatingsSuccess).copyWith(isLoadingMore: true),
+        );
+        DataOutput<UserRatings> result = await _sellerRatingsRepository
+            .fetchSellerRatingsAllRatings(
+              page: (state as FetchSellerRatingsSuccess).page + 1,
+              sellerId: sellerId,
+            );
 
         FetchSellerRatingsSuccess sellerRatingsModelState =
             (state as FetchSellerRatingsSuccess);
         sellerRatingsModelState.ratings.addAll(result.modelList);
-        emit(FetchSellerRatingsSuccess(
+        emit(
+          FetchSellerRatingsSuccess(
             isLoadingMore: false,
             loadingMoreError: false,
             seller: result.extraData?.data,
             // Handle nullable seller
             ratings: sellerRatingsModelState.ratings,
             page: (state as FetchSellerRatingsSuccess).page + 1,
-            total: result.total));
+            total: result.total,
+          ),
+        );
       }
     } catch (e) {
-      emit((state as FetchSellerRatingsSuccess)
-          .copyWith(isLoadingMore: false, loadingMoreError: true));
+      emit(
+        (state as FetchSellerRatingsSuccess).copyWith(
+          isLoadingMore: false,
+          loadingMoreError: true,
+        ),
+      );
     }
   }
 
@@ -118,8 +127,9 @@ class FetchSellerRatingsCubit extends Cubit<FetchSellerRatingsState> {
         isExpanded: !(ratingsList[index].isExpanded ?? false),
       );
       if (!isClosed) {
-        emit((state as FetchSellerRatingsSuccess)
-            .copyWith(ratings: ratingsList));
+        emit(
+          (state as FetchSellerRatingsSuccess).copyWith(ratings: ratingsList),
+        );
       }
     }
   }

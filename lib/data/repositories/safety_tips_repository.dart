@@ -10,11 +10,9 @@ class SafetyTipsRepository {
         queryParameters: {},
       );
 
-      List<SafetyTipsModel> list = (response['data'] as List).map(
-        (e) {
-          return SafetyTipsModel.fromJson(e);
-        },
-      ).toList();
+      List<SafetyTipsModel> list = (response['data'] as List).map((e) {
+        return SafetyTipsModel.fromJson(e);
+      }).toList();
 
       return DataOutput(total: list.length, modelList: list);
     } catch (e) {

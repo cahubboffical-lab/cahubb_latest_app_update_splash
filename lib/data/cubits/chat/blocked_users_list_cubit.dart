@@ -1,5 +1,3 @@
-
-
 import 'package:eClassify/data/model/chat/chat_user_model.dart';
 import 'package:eClassify/data/model/data_output.dart';
 import 'package:eClassify/data/repositories/chat_repository.dart';
@@ -14,13 +12,9 @@ class BlockedUsersListInProgress extends BlockedUsersListState {}
 class BlockedUsersListSuccess extends BlockedUsersListState {
   final List<BlockedUserModel> data;
 
-  BlockedUsersListSuccess({
-    required this.data,
-  });
+  BlockedUsersListSuccess({required this.data});
 
-  BlockedUsersListSuccess copyWith({
-    List<BlockedUserModel>? data,
-  }) {
+  BlockedUsersListSuccess copyWith({List<BlockedUserModel>? data}) {
     return BlockedUsersListSuccess(data: data ?? this.data);
   }
 }
@@ -28,9 +22,7 @@ class BlockedUsersListSuccess extends BlockedUsersListState {
 class BlockedUsersListFail extends BlockedUsersListState {
   dynamic error;
 
-  BlockedUsersListFail({
-    required this.error,
-  });
+  BlockedUsersListFail({required this.error});
 }
 
 class BlockedUsersListCubit extends Cubit<BlockedUsersListState> {
@@ -41,8 +33,8 @@ class BlockedUsersListCubit extends Cubit<BlockedUsersListState> {
   void blockedUsersList() async {
     try {
       emit(BlockedUsersListInProgress());
-      DataOutput<BlockedUserModel> result =
-          await _chatRepository.blockedUsersListApi();
+      DataOutput<BlockedUserModel> result = await _chatRepository
+          .blockedUsersListApi();
 
       emit(BlockedUsersListSuccess(data: result.modelList));
     } catch (e) {
@@ -60,12 +52,9 @@ class BlockedUsersListCubit extends Cubit<BlockedUsersListState> {
   }
 
   void addBlockedUser(BlockedUserModel user) {
-
     if (state is BlockedUsersListSuccess) {
       List<BlockedUserModel> list = (state as BlockedUsersListSuccess).data;
-      bool contains = list.any(
-        (element) => element.id == user.id,
-      );
+      bool contains = list.any((element) => element.id == user.id);
       if (contains == false) {
         list.insert(0, user);
         emit((state as BlockedUsersListSuccess).copyWith(data: list));

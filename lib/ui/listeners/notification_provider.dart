@@ -1,3 +1,4 @@
+import 'package:eClassify/utils/notification/engagement_notification_router.dart';
 import 'dart:developer';
 
 import 'package:eClassify/data/cubits/notification/notification_event_cubit.dart';
@@ -17,6 +18,13 @@ class NotificationProvider extends StatelessWidget {
     BuildContext context,
     Map<String, String?> payload,
   ) {
+    if (EngagementNotificationRouter.handle(
+      context,
+      Map<String, dynamic>.from(payload),
+    )) {
+      return;
+    }
+
     NotificationUtility.onTapNotification(context, payload);
   }
 

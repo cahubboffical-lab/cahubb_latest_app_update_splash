@@ -19,6 +19,7 @@ class AuthRepository {
     String? email,
     String? name,
     String? profile,
+    String? password,
     String? countryCode,
     String? regionCode,
   }) async {
@@ -30,6 +31,7 @@ class AuthRepository {
       Api.fcmId: ?fcmId,
       Api.email: ?email,
       Api.name: ?name,
+      'password': ?password,
       Api.countryCode: ?countryCode,
       Api.regionCode: ?regionCode,
     };
@@ -67,6 +69,93 @@ class AuthRepository {
     );
 
     return {"token": response['token'], "data": response['data']};
+  }
+
+  Future<Map<String, dynamic>> loginWithEmailPassword({
+    required String email,
+    required String password,
+    String? fcmId,
+  }) async {
+    final response = await Api.post(
+      url: Api.loginApi,
+      parameter: {
+        Api.email: email.trim().toLowerCase(),
+        'password': password,
+        Api.platformType: Platform.isAndroid ? 'android' : 'ios',
+        Api.fcmId: ?fcmId,
+        Api.type: 'email',
+        'is_login': '1',
+      },
+    );
+
+    return {'token': response['token'], 'data': response['data']};
+  }
+
+  Future<void> requestPasswordReset({
+    required String type,
+    String? email,
+    String? phoneNumber,
+    String? countryCode,
+  }) async {
+    await Api.post(
+      url: Api.passwordResetRequestApi,
+      parameter: {
+        'type': type,
+        if (email != null) 'email': email.trim().toLowerCase(),
+        if (phoneNumber != null) 'number': phoneNumber,
+        if (countryCode != null) 'country_code': countryCode,
+      },
+    );
+  }
+
+  Future<String> verifyPasswordResetOtp({
+    required String type,
+    required String otp,
+    String? email,
+    String? phoneNumber,
+    String? countryCode,
+    String? firebaseIdToken,
+  }) async {
+    final response = await Api.post(
+      url: Api.passwordResetVerifyApi,
+      parameter: {
+        'type': type,
+        'otp': otp,
+        if (firebaseIdToken != null) 'firebase_id_token': firebaseIdToken,
+        if (email != null) 'email': email.trim().toLowerCase(),
+        if (phoneNumber != null) 'number': phoneNumber,
+        if (countryCode != null) 'country_code': countryCode,
+      },
+    );
+
+    final token = response['data']?['reset_token']?.toString() ?? '';
+
+    if (token.isEmpty) {
+      throw ApiException('Reset token was not returned.');
+    }
+
+    return token;
+  }
+
+  Future<void> completePasswordReset({
+    required String type,
+    required String resetToken,
+    required String newPassword,
+    String? email,
+    String? phoneNumber,
+    String? countryCode,
+  }) async {
+    await Api.post(
+      url: Api.passwordResetCompleteApi,
+      parameter: {
+        'type': type,
+        'reset_token': resetToken,
+        'new_password': newPassword,
+        if (email != null) 'email': email.trim().toLowerCase(),
+        if (phoneNumber != null) 'number': phoneNumber,
+        if (countryCode != null) 'country_code': countryCode,
+      },
+    );
   }
 
   Future<dynamic> deleteUser() async {

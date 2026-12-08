@@ -55,8 +55,15 @@ class PhoneLogin extends LoginSystem {
       return;
     }
 
-    final requestedPhoneNumber =
-        "+${(payload as PhoneLoginPayload).phoneCode}${(payload as PhoneLoginPayload).phoneNumber}";
+    final phonePayload = payload as PhoneLoginPayload;
+    final normalizedPhoneCode = phonePayload.phoneCode
+        .replaceAll('+', '')
+        .trim();
+    final normalizedPhoneNumber = phonePayload.phoneNumber
+        .replaceAll(RegExp(r'[^0-9]'), '')
+        .trim();
+
+    final requestedPhoneNumber = "+$normalizedPhoneCode$normalizedPhoneNumber";
     if (_verificationPhoneNumber != requestedPhoneNumber) {
       _verificationPhoneNumber = requestedPhoneNumber;
       verificationId = null;
@@ -87,19 +94,24 @@ class PhoneLogin extends LoginSystem {
   }
 
   Future<Map<String, dynamic>> getTwilioOtp() async {
-    phoneNumber =
-        (payload as PhoneLoginPayload).phoneCode +
-        (payload as PhoneLoginPayload).phoneNumber;
-    final parameters = {
-      'number':
-          "${(payload as PhoneLoginPayload).phoneCode}${(payload as PhoneLoginPayload).phoneNumber}",
-    };
-    final response = await Api.get(
-      url: Api.getTwilioOtp,
-      queryParameters: parameters,
-    );
+    final phonePayload = payload as PhoneLoginPayload;
 
-    return response;
+    final normalizedCode = phonePayload.phoneCode
+        .replaceAll(RegExp(r'[^0-9]'), '')
+        .trim();
+
+    final normalizedNumber = phonePayload.phoneNumber
+        .replaceAll(RegExp(r'[^0-9]'), '')
+        .trim();
+
+    phoneNumber = '+$normalizedCode$normalizedNumber';
+
+    final parameters = {
+      'number': normalizedNumber,
+      'country_code': normalizedCode,
+    };
+
+    return await Api.get(url: Api.getTwilioOtp, queryParameters: parameters);
   }
 
   @override

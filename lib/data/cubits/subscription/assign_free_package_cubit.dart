@@ -23,15 +23,16 @@ class AssignFreePackageCubit extends Cubit<AssignFreePackageState> {
   AssignFreePackageCubit() : super(AssignFreePackageInitial());
   AdvertisementRepository repository = AdvertisementRepository();
 
-  void assignFreePackage({
-    required int packageId,
-  }) async {
+  void assignFreePackage({required int packageId}) async {
     emit(AssignFreePackageInProgress());
 
-    repository.assignFreePackages(packageId: packageId).then((value) {
-      emit(AssignFreePackageInSuccess(value['message']));
-    }).catchError((e) {
-      emit(AssignFreePackageFailure(e.toString()));
-    });
+    repository
+        .assignFreePackages(packageId: packageId)
+        .then((value) {
+          emit(AssignFreePackageInSuccess(value['message']));
+        })
+        .catchError((e) {
+          emit(AssignFreePackageFailure(e.toString()));
+        });
   }
 }

@@ -1,29 +1,43 @@
 import 'package:eClassify/ui/theme/theme.dart';
+import 'package:eClassify/utils/custom_text.dart';
 import 'package:eClassify/utils/extensions/extensions.dart';
 import 'package:flutter/material.dart';
 
 class SkipButtonWidget extends StatelessWidget {
-  final VoidCallback? onTap;
-  final String labelKey;
+  const SkipButtonWidget({
+    super.key,
+    this.labelKey = 'skip',
+    required this.onTap,
+  });
 
-  const SkipButtonWidget({super.key, this.onTap, this.labelKey = 'skip'});
+  final String labelKey;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final backgroundColor = context.color.territoryColor;
-    return FilledButton(
-      style: FilledButton.styleFrom(
-        backgroundColor: backgroundColor,
-        foregroundColor: backgroundColor.computeLuminance() > 0.5
-            ? context.color.textDefaultColor
-            : context.color.buttonColor,
-        shape: StadiumBorder(),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          decoration: BoxDecoration(
+            color: isDark
+                ? const Color(0xFF263D5B)
+                : context.color.territoryColor,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: CustomText(
+            labelKey.translate(context),
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
-      onPressed: onTap,
-      child: Text(labelKey.translate(context)),
     );
   }
 }

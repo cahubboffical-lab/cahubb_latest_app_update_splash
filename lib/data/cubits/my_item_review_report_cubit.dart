@@ -24,17 +24,22 @@ class AddMyItemReviewReportCubit extends Cubit<AddMyItemReviewReportState> {
   AddMyItemReportReviewRepository repository =
       AddMyItemReportReviewRepository();
 
-  void addMyItemReviewReport(
-      {required int sellerReviewId, required String reportReason}) async {
+  void addMyItemReviewReport({
+    required int sellerReviewId,
+    required String reportReason,
+  }) async {
     emit(AddMyItemReviewReportInProgress());
 
     repository
         .addMyItemReportReview(
-            reportReason: reportReason, sellerReviewId: sellerReviewId)
+          reportReason: reportReason,
+          sellerReviewId: sellerReviewId,
+        )
         .then((value) {
-      emit(AddMyItemReviewReportInSuccess(value['message']));
-    }).catchError((e) {
-      emit(AddMyItemReviewReportFailure(e.toString()));
-    });
+          emit(AddMyItemReviewReportInSuccess(value['message']));
+        })
+        .catchError((e) {
+          emit(AddMyItemReviewReportFailure(e.toString()));
+        });
   }
 }

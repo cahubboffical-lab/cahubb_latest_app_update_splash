@@ -59,8 +59,8 @@ class FetchMyRatingsCubit extends Cubit<FetchMyRatingsState> {
   void fetch() async {
     try {
       emit(FetchMyRatingsInProgress());
-      DataOutput<MyReviewModel> result =
-          await _myRatingsRepository.fetchMyRatingsAllRatings(page: 1);
+      DataOutput<MyReviewModel> result = await _myRatingsRepository
+          .fetchMyRatingsAllRatings(page: 1);
 
       emit(
         FetchMyRatingsSuccess(
@@ -84,25 +84,32 @@ class FetchMyRatingsCubit extends Cubit<FetchMyRatingsState> {
           return;
         }
         emit((state as FetchMyRatingsSuccess).copyWith(isLoadingMore: true));
-        DataOutput<MyReviewModel> result =
-            await _myRatingsRepository.fetchMyRatingsAllRatings(
-          page: (state as FetchMyRatingsSuccess).page + 1,
-        );
+        DataOutput<MyReviewModel> result = await _myRatingsRepository
+            .fetchMyRatingsAllRatings(
+              page: (state as FetchMyRatingsSuccess).page + 1,
+            );
 
         FetchMyRatingsSuccess myRatingsModelState =
             (state as FetchMyRatingsSuccess);
         myRatingsModelState.ratings.addAll(result.modelList);
-        emit(FetchMyRatingsSuccess(
+        emit(
+          FetchMyRatingsSuccess(
             isLoadingMore: false,
             loadingMoreError: false,
             averageRating: result.extraData?.data,
             ratings: myRatingsModelState.ratings,
             page: (state as FetchMyRatingsSuccess).page + 1,
-            total: result.total));
+            total: result.total,
+          ),
+        );
       }
     } catch (e) {
-      emit((state as FetchMyRatingsSuccess)
-          .copyWith(isLoadingMore: false, loadingMoreError: true));
+      emit(
+        (state as FetchMyRatingsSuccess).copyWith(
+          isLoadingMore: false,
+          loadingMoreError: true,
+        ),
+      );
     }
   }
 
@@ -139,22 +146,22 @@ class FetchMyRatingsCubit extends Cubit<FetchMyRatingsState> {
   void updateReportReason(int itemReportId, String reportReason) {
     if (state is FetchMyRatingsSuccess) {
       final ratings = (state as FetchMyRatingsSuccess).ratings;
-      int indexToUpdate =
-          ratings.indexWhere((element) => element.id == itemReportId);
+      int indexToUpdate = ratings.indexWhere(
+        (element) => element.id == itemReportId,
+      );
       if (indexToUpdate != -1) {
-
         ratings[indexToUpdate].reportStatus = 'reported';
         ratings[indexToUpdate].reportReason = reportReason;
 
         emit(
           FetchMyRatingsSuccess(
-              ratings: List.from(ratings),
-              isLoadingMore: (state as FetchMyRatingsSuccess).isLoadingMore,
-              loadingMoreError:
-                  (state as FetchMyRatingsSuccess).loadingMoreError,
-              page: (state as FetchMyRatingsSuccess).page,
-              total: (state as FetchMyRatingsSuccess).total,
-              averageRating: (state as FetchMyRatingsSuccess).averageRating),
+            ratings: List.from(ratings),
+            isLoadingMore: (state as FetchMyRatingsSuccess).isLoadingMore,
+            loadingMoreError: (state as FetchMyRatingsSuccess).loadingMoreError,
+            page: (state as FetchMyRatingsSuccess).page,
+            total: (state as FetchMyRatingsSuccess).total,
+            averageRating: (state as FetchMyRatingsSuccess).averageRating,
+          ),
         );
       }
     }

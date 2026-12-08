@@ -5,10 +5,12 @@ class CheckInternet {
 
   static Connectivity connectivity = Connectivity();
 
-  static Future<void> check(
-      {required Function() onInternet, Function()? onNoInternet}) async {
-    List<ConnectivityResult> connectivityResult =
-        await connectivity.checkConnectivity();
+  static Future<void> check({
+    required Function() onInternet,
+    Function()? onNoInternet,
+  }) async {
+    List<ConnectivityResult> connectivityResult = await connectivity
+        .checkConnectivity();
     if (connectivityResult.contains(ConnectivityResult.none)) {
       onNoInternet?.call();
     } else {

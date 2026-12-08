@@ -1,5 +1,3 @@
-
-
 import 'package:eClassify/utils/api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -11,16 +9,12 @@ class DeleteMessageInProgress extends DeleteMessageState {}
 
 class DeleteMessageSuccess extends DeleteMessageState {
   final int id;
-  DeleteMessageSuccess({
-    required this.id,
-  });
+  DeleteMessageSuccess({required this.id});
 }
 
 class DeleteMessageFail extends DeleteMessageState {
   dynamic error;
-  DeleteMessageFail({
-    required this.error,
-  });
+  DeleteMessageFail({required this.error});
 }
 
 class DeleteMessageCubit extends Cubit<DeleteMessageState> {
@@ -31,7 +25,9 @@ class DeleteMessageCubit extends Cubit<DeleteMessageState> {
       emit(DeleteMessageInProgress());
 
       await Api.post(
-          url: Api.deleteChatMessageApi, parameter: {"message_id": id});
+        url: Api.deleteChatMessageApi,
+        parameter: {"message_id": id},
+      );
       emit(DeleteMessageSuccess(id: id));
     } catch (e) {
       emit(DeleteMessageFail(error: e.toString()));

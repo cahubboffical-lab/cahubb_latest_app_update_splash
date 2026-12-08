@@ -63,15 +63,7 @@ class PlanHelper {
                 onNotGuest: () {
                   if (!plan.isActive!) {
                     if (plan.finalPrice! > 0) {
-                      paymentGatewayBottomSheet(
-                        mainContext,
-                        selectedGateway,
-                        plan.id!,
-                      ).then((value) {
-                        if (value != null && changePaymentGateway != null) {
-                          changePaymentGateway(value);
-                        }
-                      });
+                      fetchBankDetailsAndShowDialog(mainContext, plan.id!);
                     } else {
                       mainContext
                           .read<AssignFreePackageCubit>()

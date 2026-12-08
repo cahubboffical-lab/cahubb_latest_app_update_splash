@@ -25,7 +25,7 @@ class Constant {
   static const int maxSizeInBytes = maxSize * 1000000;
 
   // Decides whether to use lottie for loading indicator or regular circular indicator
-  static const bool useLottieProgress = true;
+  static const bool useLottieProgress = false;
 
   // Notification types
   static String notificationTypeItemUpdate = "item-update";

@@ -6,13 +6,14 @@ class Company {
   String? companyTel1;
   String? companyTel2;
 
-  Company(
-      {this.companyName,
+  Company({
+    this.companyName,
 
-      this.companyEmail,
+    this.companyEmail,
 
-      this.companyTel1,
-      this.companyTel2});
+    this.companyTel1,
+    this.companyTel2,
+  });
 
   Company.fromJson(Map<String, dynamic> json) {
     companyName = json['company_name'];

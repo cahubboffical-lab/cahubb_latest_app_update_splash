@@ -43,11 +43,11 @@ class SubscriptionPackageLimit {
       );
 
   Map<String, dynamic> toMap() => {
-        "total_limit_of_advertisement": totalLimitOfAdvertisement,
-        "total_limit_of_item": totalLimitOfItem,
-        "used_limit_of_advertisement": usedLimitOfAdvertisement,
-        "used_limit_of_item": usedLimitOfItem,
-      };
+    "total_limit_of_advertisement": totalLimitOfAdvertisement,
+    "total_limit_of_item": totalLimitOfItem,
+    "used_limit_of_advertisement": usedLimitOfAdvertisement,
+    "used_limit_of_item": usedLimitOfItem,
+  };
 
   @override
   String toString() {

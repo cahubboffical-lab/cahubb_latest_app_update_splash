@@ -63,9 +63,7 @@ class _SubscriptionPackageListScreenState
           SystemSetting.freeAdListing,
         ) ==
         "1";
-    if (!isFreeAdListingEnabled) {
-      _tabController = TabController(length: 2, vsync: this);
-    }
+    _tabController = TabController(length: 2, vsync: this);
   }
 
   @override
@@ -84,25 +82,23 @@ class _SubscriptionPackageListScreenState
           fontSize: context.font.larger,
           fontWeight: FontWeight.w600,
         ),
-        bottom: isFreeAdListingEnabled
-            ? null
-            : TabBar(
-                controller: _tabController!,
-                tabs: [
-                  Tab(text: "adsListing".translate(context)),
-                  Tab(text: "featuredAdsLbl".translate(context)),
-                ],
-                dividerHeight: 0,
-                indicatorWeight: 2,
-                indicatorColor: context.color.territoryColor,
-                labelColor: context.color.territoryColor,
-                unselectedLabelColor: context.color.textDefaultColor.withValues(
-                  alpha: 0.5,
-                ),
-                labelStyle: TextStyle(fontSize: 16),
-                labelPadding: EdgeInsets.symmetric(horizontal: 16),
-                indicatorSize: TabBarIndicatorSize.tab,
-              ),
+        bottom: TabBar(
+          controller: _tabController!,
+          tabs: [
+            Tab(text: "adsListing".translate(context)),
+            Tab(text: "featuredAdsLbl".translate(context)),
+          ],
+          dividerHeight: 0,
+          indicatorWeight: 2,
+          indicatorColor: context.color.territoryColor,
+          labelColor: context.color.territoryColor,
+          unselectedLabelColor: context.color.textDefaultColor.withValues(
+            alpha: 0.5,
+          ),
+          labelStyle: TextStyle(fontSize: 16),
+          labelPadding: EdgeInsets.symmetric(horizontal: 16),
+          indicatorSize: TabBarIndicatorSize.tab,
+        ),
       ),
       body: BlocListener<GetApiKeysCubit, GetApiKeysState>(
         listener: (context, state) {
@@ -110,12 +106,10 @@ class _SubscriptionPackageListScreenState
             setPaymentGateways(state);
           }
         },
-        child: isFreeAdListingEnabled
-            ? featuredAds()
-            : TabBarView(
-                controller: _tabController!,
-                children: [adsListing(), featuredAds()],
-              ),
+        child: TabBarView(
+          controller: _tabController!,
+          children: [adsListing(), featuredAds()],
+        ),
       ),
     );
   }

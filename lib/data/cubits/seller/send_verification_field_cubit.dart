@@ -24,9 +24,7 @@ class SendVerificationFieldCubit extends Cubit<SendVerificationFieldState> {
   final SellerVerificationFieldRepository repository =
       SellerVerificationFieldRepository();
 
-  void send({
-    required Map<String, dynamic> data,
-  }) async {
+  void send({required Map<String, dynamic> data}) async {
     try {
       emit(SendVerificationFieldInProgress());
 

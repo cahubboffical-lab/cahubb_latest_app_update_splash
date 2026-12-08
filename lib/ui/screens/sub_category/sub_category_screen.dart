@@ -277,11 +277,24 @@ class _CategoryListState extends State<SubCategoryScreen>
             ),
             child: ClipRRect(
               borderRadius: BorderRadiusGeometry.circular(20),
-              child: UiUtils.imageType(
-                category.url!,
-                color: context.color.territoryColor,
-                fit: BoxFit.cover,
-              ),
+              child: category.url!.toLowerCase().endsWith('.svg')
+                  ? UiUtils.imageType(
+                      category.url!,
+                      color: context.color.territoryColor,
+                      fit: BoxFit.contain,
+                    )
+                  : Image.network(
+                      category.url!,
+                      fit: BoxFit.cover,
+                      width: 40,
+                      height: 40,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Icon(
+                          Icons.image_not_supported_outlined,
+                          color: context.color.territoryColor,
+                        );
+                      },
+                    ),
             ),
           ),
           title: CustomText(

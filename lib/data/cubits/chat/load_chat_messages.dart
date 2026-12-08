@@ -1,5 +1,3 @@
-
-
 import 'package:eClassify/data/model/data_output.dart';
 import 'package:eClassify/data/repositories/chat_repository.dart';
 import 'package:eClassify/ui/screens/chat/chat_audio/widgets/chat_widget.dart';
@@ -52,9 +50,7 @@ class LoadChatMessagesSuccess extends LoadChatMessagesState {
 class LoadChatMessagesFailed extends LoadChatMessagesState {
   final dynamic error;
 
-  LoadChatMessagesFailed({
-    required this.error,
-  });
+  LoadChatMessagesFailed({required this.error});
 }
 
 class LoadChatMessagesCubit extends Cubit<LoadChatMessagesState> {
@@ -69,13 +65,15 @@ class LoadChatMessagesCubit extends Cubit<LoadChatMessagesState> {
         page: 1,
       );
 
-      emit(LoadChatMessagesSuccess(
-        messages: result.modelList,
-        currentPage: 1,
-        itemOfferId: itemOfferId,
-        isLoadingMore: false,
-        totalPage: result.total,
-      ));
+      emit(
+        LoadChatMessagesSuccess(
+          messages: result.modelList,
+          currentPage: 1,
+          itemOfferId: itemOfferId,
+          isLoadingMore: false,
+          totalPage: result.total,
+        ),
+      );
     } catch (e) {
       emit(LoadChatMessagesFailed(error: e.toString()));
     }
@@ -90,21 +88,24 @@ class LoadChatMessagesCubit extends Cubit<LoadChatMessagesState> {
         emit((state as LoadChatMessagesSuccess).copyWith(isLoadingMore: true));
 
         DataOutput<ChatMessage> result = await _chatRepostiory.getMessagesApi(
-            page: (state as LoadChatMessagesSuccess).currentPage + 1,
-            itemOfferId: (state as LoadChatMessagesSuccess).itemOfferId);
+          page: (state as LoadChatMessagesSuccess).currentPage + 1,
+          itemOfferId: (state as LoadChatMessagesSuccess).itemOfferId,
+        );
 
         LoadChatMessagesSuccess messagesSuccessState =
             (state as LoadChatMessagesSuccess);
 
         messagesSuccessState.messages.addAll(result.modelList);
 
-        emit(LoadChatMessagesSuccess(
-          messages: messagesSuccessState.messages,
-          currentPage: (state as LoadChatMessagesSuccess).currentPage + 1,
-          itemOfferId: (state as LoadChatMessagesSuccess).itemOfferId,
-          isLoadingMore: false,
-          totalPage: result.total,
-        ));
+        emit(
+          LoadChatMessagesSuccess(
+            messages: messagesSuccessState.messages,
+            currentPage: (state as LoadChatMessagesSuccess).currentPage + 1,
+            itemOfferId: (state as LoadChatMessagesSuccess).itemOfferId,
+            isLoadingMore: false,
+            totalPage: result.total,
+          ),
+        );
       }
     } catch (e) {
       emit((state as LoadChatMessagesSuccess).copyWith(isLoadingMore: false));

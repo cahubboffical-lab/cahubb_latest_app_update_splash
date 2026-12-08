@@ -33,9 +33,8 @@ class FetchCurrenciesCubit extends Cubit<FetchCurrenciesState> {
   Currency? getSelectedCurrency() {
     if (_currencies.isEmpty) return null;
     // Find currency with selected = 1, or return first one
-    return _currencies.firstWhereOrNull(
-      (currency) => currency.selected == 1,
-    ) ?? _currencies.firstOrNull;
+    return _currencies.firstWhereOrNull((currency) => currency.selected == 1) ??
+        _currencies.firstOrNull;
   }
 
   Future<void> fetchCurrencies() async {
@@ -43,9 +42,9 @@ class FetchCurrenciesCubit extends Cubit<FetchCurrenciesState> {
       emit(FetchCurrenciesInProgress());
       Map<String, dynamic> response = await Api.get(
         url: Api.getCurrenciesApi,
-          queryParameters: {
-            'country': ?AppSession.currentLocation?.country?.canonical
-          }
+        queryParameters: {
+          'country': ?AppSession.currentLocation?.country?.canonical,
+        },
       );
 
       // Parse currencies from response

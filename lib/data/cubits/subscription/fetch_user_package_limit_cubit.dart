@@ -26,10 +26,13 @@ class FetchUserPackageLimitCubit extends Cubit<FetchUserPackageLimitState> {
   void fetchUserPackageLimit({required String packageType}) async {
     emit(FetchUserPackageLimitInProgress());
 
-    repository.fetchUserPackageLimit(packageType: packageType).then((value) {
-      emit(FetchUserPackageLimitInSuccess(value['message']));
-    }).catchError((e) {
-      emit(FetchUserPackageLimitFailure(e.toString()));
-    });
+    repository
+        .fetchUserPackageLimit(packageType: packageType)
+        .then((value) {
+          emit(FetchUserPackageLimitInSuccess(value['message']));
+        })
+        .catchError((e) {
+          emit(FetchUserPackageLimitFailure(e.toString()));
+        });
   }
 }

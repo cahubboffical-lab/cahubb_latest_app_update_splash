@@ -19,7 +19,7 @@ class DeleteAdvertisementCubit extends Cubit<DeleteAdvertisementState> {
   final AdvertisementRepository _advertisementRepository;
 
   DeleteAdvertisementCubit(this._advertisementRepository)
-      : super(DeleteAdvertisementInitial());
+    : super(DeleteAdvertisementInitial());
 
   void delete(dynamic id) async {
     try {

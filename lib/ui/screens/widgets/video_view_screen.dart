@@ -9,11 +9,7 @@ import 'package:eClassify/ui/screens/widgets/youtube_player_widget.dart';
 class VideoViewScreen extends StatelessWidget {
   final String videoUrl;
   final FlickManager? flickManager;
-  const VideoViewScreen({
-    super.key,
-    required this.videoUrl,
-    this.flickManager,
-  });
+  const VideoViewScreen({super.key, required this.videoUrl, this.flickManager});
 
   @override
   Widget build(BuildContext context) {

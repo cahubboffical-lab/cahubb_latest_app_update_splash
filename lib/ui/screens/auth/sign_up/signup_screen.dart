@@ -9,7 +9,6 @@ import 'package:eClassify/data/cubits/system/user_details.dart';
 import 'package:eClassify/ui/screens/auth/sign_up/email_verification_screen.dart';
 import 'package:eClassify/ui/screens/widgets/custom_text_form_field.dart';
 import 'package:eClassify/ui/screens/widgets/phone_input.dart';
-import 'package:eClassify/ui/screens/widgets/skip_button_widget.dart';
 import 'package:eClassify/ui/theme/theme.dart';
 import 'package:eClassify/utils/api.dart';
 import 'package:eClassify/utils/cloud_state/cloud_state.dart';
@@ -47,8 +46,13 @@ class SignupScreen extends StatefulWidget {
 
 class _SignupScreenState extends CloudState<SignupScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey();
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _phoneConfirmPasswordController =
+      TextEditingController();
   final TextEditingController _phonePasswordController =
       TextEditingController();
   final PhoneInputController _phoneInputController = PhoneInputController();
@@ -113,9 +117,12 @@ class _SignupScreenState extends CloudState<SignupScreen> {
     smsAutoFill.unregisterListener();
     _otpController.dispose();
     _resendTimer?.cancel();
+    _nameController.dispose();
+    _confirmPasswordController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _phonePasswordController.dispose();
+    _phoneConfirmPasswordController.dispose();
     isSignupWithMobile.dispose();
     super.dispose();
   }
@@ -151,6 +158,15 @@ class _SignupScreenState extends CloudState<SignupScreen> {
     if (_formKey.currentState?.validate() ?? false) {
       if (isSignupWithMobile.value) {
         // Mobile signup - send OTP
+        if (_nameController.text.trim().isEmpty) {
+          HelperUtils.showSnackBarMessage(context, 'Please enter your name');
+          return;
+        }
+        if (_phonePasswordController.text !=
+            _phoneConfirmPasswordController.text) {
+          HelperUtils.showSnackBarMessage(context, 'Passwords do not match');
+          return;
+        }
         if (_phonePasswordController.text.trim().isEmpty) {
           HelperUtils.showSnackBarMessage(context, 'Password is required');
           return;
@@ -161,6 +177,7 @@ class _SignupScreenState extends CloudState<SignupScreen> {
           _phoneInputController.phoneCode,
           _phoneInputController.regionCode,
           password: _phonePasswordController.text.trim(),
+          name: _nameController.text.trim(),
         );
 
         context.read<AuthenticationCubit>().setData(
@@ -182,20 +199,30 @@ class _SignupScreenState extends CloudState<SignupScreen> {
         }
       } else {
         // Email signup
+        if (_nameController.text.trim().isEmpty) {
+          HelperUtils.showSnackBarMessage(context, 'Please enter your name');
+          return;
+        }
+        if (_passwordController.text != _confirmPasswordController.text) {
+          HelperUtils.showSnackBarMessage(context, 'Passwords do not match');
+          return;
+        }
         context.read<AuthenticationCubit>().setData(
           payload: EmailLoginPayload(
             email: _emailController.text,
             password: _passwordController.text.trim(),
             type: EmailLoginType.signup,
+            name: _nameController.text.trim(),
           ),
           type: AuthenticationType.email,
         );
         context.read<AuthenticationCubit>().authenticate();
       }
 
-      _phoneInputController.clear();
-      _passwordController.clear();
-      _emailController.clear();
+      if (isSignupWithMobile.value) {
+        _phoneInputController.clear();
+        _phonePasswordController.clear();
+      }
     }
   }
 
@@ -232,14 +259,32 @@ class _SignupScreenState extends CloudState<SignupScreen> {
             actions: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: SkipButtonWidget(
-                  labelKey: 'continueAsGuest',
-                  onTap: () {
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    backgroundColor:
+                        Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF263D5B)
+                        : context.color.territoryColor,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                  onPressed: () {
                     HelperUtils.killPreviousPages(context, Routes.main, {
                       "from": "login",
                       "isSkipped": true,
                     });
                   },
+                  child: CustomText(
+                    'continueAsGuest'.translate(context),
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ],
@@ -290,8 +335,13 @@ class _SignupScreenState extends CloudState<SignupScreen> {
                         context,
                         MaterialPageRoute(
                           builder: (context) {
+                            final payload = state.payload as EmailLoginPayload;
+
                             return EmailVerificationScreen(
-                              email: _emailController.text,
+                              email: payload.email,
+                              password: payload.password,
+                              name: payload.name,
+                              firebaseUserId: state.credential.user!.uid,
                             );
                           },
                         ),
@@ -322,6 +372,8 @@ class _SignupScreenState extends CloudState<SignupScreen> {
                         credential: state.credential,
                         countryCode: "+${payload.phoneCode}",
                         regionCode: payload.regionCode,
+                        name: payload.name,
+                        password: payload.password,
                       );
                     }
                   }
@@ -389,6 +441,16 @@ class _SignupScreenState extends CloudState<SignupScreen> {
             const SizedBox(height: 24),
             if (isMobileSignup) ...[
               // Mobile signup
+              CustomTextFormField(
+                controller: _nameController,
+                hintText: 'Full Name',
+                validator: CustomTextFieldValidator.nullCheck,
+                fillColor: context.color.secondaryColor,
+                borderColor: context.color.textLightColor.withValues(
+                  alpha: 0.3,
+                ),
+              ),
+              const SizedBox(height: 14),
               PhoneInput(controller: _phoneInputController),
               const SizedBox(height: 10),
               CustomTextFormField(
@@ -415,8 +477,37 @@ class _SignupScreenState extends CloudState<SignupScreen> {
                 ),
               ),
               _PasswordRequirements(password: _phonePasswordController.text),
+              const SizedBox(height: 14),
+              CustomTextFormField(
+                controller: _phoneConfirmPasswordController,
+                hintText: 'Confirm Password',
+                obscureText: isPhonePasswordObscure,
+                fillColor: context.color.secondaryColor,
+                validatorFunction: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please confirm your password';
+                  }
+                  if (value != _phonePasswordController.text) {
+                    return 'Passwords do not match';
+                  }
+                  return null;
+                },
+                borderColor: context.color.textLightColor.withValues(
+                  alpha: 0.3,
+                ),
+              ),
             ] else ...[
               // Email signup
+              CustomTextFormField(
+                controller: _nameController,
+                fillColor: context.color.secondaryColor,
+                hintText: 'Full Name',
+                validator: CustomTextFieldValidator.nullCheck,
+                borderColor: context.color.textLightColor.withValues(
+                  alpha: 0.3,
+                ),
+              ),
+              const SizedBox(height: 14),
               CustomTextFormField(
                 controller: _emailController,
                 fillColor: context.color.secondaryColor,
@@ -449,6 +540,25 @@ class _SignupScreenState extends CloudState<SignupScreen> {
                 ),
               ),
               _PasswordRequirements(password: _passwordController.text),
+              const SizedBox(height: 14),
+              CustomTextFormField(
+                controller: _confirmPasswordController,
+                fillColor: context.color.secondaryColor,
+                obscureText: isObscure,
+                hintText: 'Confirm Password',
+                validatorFunction: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please confirm your password';
+                  }
+                  if (value != _passwordController.text) {
+                    return 'Passwords do not match';
+                  }
+                  return null;
+                },
+                borderColor: context.color.textLightColor.withValues(
+                  alpha: 0.3,
+                ),
+              ),
             ],
             const SizedBox(height: 36),
             UiUtils.buildButton(
@@ -472,9 +582,12 @@ class _SignupScreenState extends CloudState<SignupScreen> {
                   onPressed: () {
                     isSignupWithMobile.value = !isSignupWithMobile.value;
                     _phoneInputController.clear();
+                    _nameController.clear();
                     _emailController.clear();
                     _passwordController.clear();
+                    _confirmPasswordController.clear();
                     _phonePasswordController.clear();
+                    _phoneConfirmPasswordController.clear();
                   },
                   prefixWidget: Padding(
                     padding: EdgeInsetsDirectional.only(end: 10.0),
@@ -535,7 +648,24 @@ class _SignupScreenState extends CloudState<SignupScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: 66),
+          const SizedBox(height: 42),
+          IconButton(
+            padding: EdgeInsets.zero,
+            alignment: AlignmentDirectional.centerStart,
+            onPressed: () {
+              _resendTimer?.cancel();
+              _otpController.clear();
+              otp = null;
+
+              setState(() {
+                isOtpSent = false;
+                isResendEnabled = false;
+                _start = 60;
+              });
+            },
+            icon: Icon(Icons.arrow_back, color: context.color.textColorDark),
+          ),
+          const SizedBox(height: 8),
           CustomText(
             "verifyPhoneNumber".translate(context),
             fontSize: context.font.extraLarge,

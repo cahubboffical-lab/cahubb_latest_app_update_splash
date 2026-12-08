@@ -37,8 +37,22 @@ class SellerProfileCard extends StatelessWidget {
           arguments: {"sellerId": user.id},
         );
       },
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: context.color.secondaryColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.color.borderColor),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.035),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
         child: Row(
           children: [
             ClipRRect(
@@ -62,7 +76,12 @@ class SellerProfileCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (user.isVerified ?? false) VerifiedBadge(),
-                  CustomText(user.name!, fontSize: context.font.large),
+                  CustomText(
+                    user.name!,
+                    fontSize: context.font.large,
+                    fontWeight: FontWeight.w700,
+                    color: context.color.textDefaultColor,
+                  ),
                   if (seller != null && seller.averageRating != null)
                     Row(
                       children: [

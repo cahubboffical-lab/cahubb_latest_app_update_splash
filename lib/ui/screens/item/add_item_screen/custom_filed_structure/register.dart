@@ -14,7 +14,7 @@ class KRegisteredFields {
     CustomNumberField(),
     CustomCheckboxField(),
     CustomRadioField(),
-    CustomFileField()
+    CustomFileField(),
   ];
 
   CustomField? get(String type) {

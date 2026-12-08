@@ -6,6 +6,8 @@ import 'package:eClassify/ui/theme/theme.dart';
 import 'package:eClassify/utils/custom_text.dart';
 import 'package:eClassify/utils/extensions/extensions.dart';
 import 'package:eClassify/utils/ui_utils.dart';
+import 'package:eClassify/utils/api.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -115,10 +117,83 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   }
 }
 
-class ServiceBookingCard extends StatelessWidget {
+class ServiceBookingCard extends StatefulWidget {
   const ServiceBookingCard({required this.booking, super.key});
 
   final ServiceBooking booking;
+
+  @override
+  State<ServiceBookingCard> createState() => _ServiceBookingCardState();
+}
+
+class _ServiceBookingCardState extends State<ServiceBookingCard> {
+  bool _checkingReport = false;
+
+  ServiceBooking get booking => widget.booking;
+
+  Future<void> _openInspectionReport() async {
+    if (_checkingReport) return;
+
+    setState(() => _checkingReport = true);
+
+    try {
+      final response = await Api.get(
+        url: 'car-inspection-report/request/${booking.id}',
+      );
+
+      final data = response['data'];
+
+      if (!mounted) return;
+
+      if (data == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Inspection report is not ready yet.')),
+        );
+        return;
+      }
+
+      final reportUrl = data['report_url']?.toString();
+
+      if (reportUrl == null || reportUrl.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Inspection report link is not available.'),
+          ),
+        );
+        return;
+      }
+
+      final uri = Uri.tryParse(reportUrl);
+
+      if (uri == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Invalid inspection report link.')),
+        );
+        return;
+      }
+
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open inspection report.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Inspection report is not ready yet.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _checkingReport = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +263,46 @@ class ServiceBookingCard extends StatelessWidget {
               (row) => Padding(
                 padding: const EdgeInsets.only(bottom: 9),
                 child: _BookingInfoRow(row: row),
+              ),
+            ),
+          ],
+
+          if (booking.type == 'car_inspection') ...[
+            const SizedBox(height: 14),
+            Divider(height: 1, color: context.color.borderColor),
+            const SizedBox(height: 12),
+
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _checkingReport ? null : _openInspectionReport,
+                icon: _checkingReport
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: context.color.territoryColor,
+                        ),
+                      )
+                    : Icon(
+                        Icons.description_outlined,
+                        color: context.color.territoryColor,
+                      ),
+                label: CustomText(
+                  _checkingReport
+                      ? 'Checking Report...'
+                      : 'View Inspection Report',
+                  fontWeight: FontWeight.w700,
+                  color: context.color.territoryColor,
+                ),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  side: BorderSide(color: context.color.territoryColor),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
             ),
           ],

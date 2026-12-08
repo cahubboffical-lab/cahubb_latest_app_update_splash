@@ -139,6 +139,9 @@ class Api {
   static String logoutApi = "logout";
   static String userExistsApi = "user-exists";
   static String resetPasswordApi = "reset-password";
+  static String passwordResetRequestApi = "password-reset/request";
+  static String passwordResetVerifyApi = "password-reset/verify";
+  static String passwordResetCompleteApi = "password-reset/complete";
   static String updateProfileApi = "update-profile";
   static String userProfile = 'get-user-info';
   static String getSliderApi = "get-slider";

@@ -90,7 +90,21 @@ class _ChatScreenState extends State<ChatScreen>
     duration: const Duration(milliseconds: 500),
   );
   TextEditingController controller = TextEditingController();
-  PlatformFile? messageAttachment;
+  List<PlatformFile> messageAttachments = [];
+
+  // Compatibility for existing attachment preview UI.
+  // Preview uses the first selected attachment while sending can handle all.
+  PlatformFile? get messageAttachment =>
+      messageAttachments.isEmpty ? null : messageAttachments.first;
+
+  set messageAttachment(PlatformFile? value) {
+    if (value == null) {
+      messageAttachments.clear();
+    } else {
+      messageAttachments = [value];
+    }
+  }
+
   bool isFetchedFirstTime = false;
   double scrollPositionWhenLoadMore = 0;
   late Stream<PermissionStatus> notificationStream = notificationPermission();
@@ -546,7 +560,7 @@ class _ChatScreenState extends State<ChatScreen>
                                         suffixIcon: IconButton(
                                           onPressed: () async {
                                             try {
-                                              if (messageAttachment == null) {
+                                              if (messageAttachments.isEmpty) {
                                                 setState(() {
                                                   isLoading = true;
                                                 });
@@ -555,7 +569,7 @@ class _ChatScreenState extends State<ChatScreen>
                                                 pickedAttachment =
                                                     await FilePicker.platform
                                                         .pickFiles(
-                                                          allowMultiple: false,
+                                                          allowMultiple: true,
                                                           type: FileType.custom,
                                                           compressionQuality:
                                                               70,
@@ -563,6 +577,15 @@ class _ChatScreenState extends State<ChatScreen>
                                                             'jpg',
                                                             'jpeg',
                                                             'png',
+                                                            'gif',
+                                                            'webp',
+                                                            'pdf',
+                                                            'doc',
+                                                            'docx',
+                                                            'xls',
+                                                            'xlsx',
+                                                            'txt',
+                                                            'zip',
                                                           ],
                                                         );
 
@@ -570,12 +593,23 @@ class _ChatScreenState extends State<ChatScreen>
                                                     pickedAttachment
                                                         .files
                                                         .isNotEmpty) {
-                                                  final file = pickedAttachment
-                                                      .files
-                                                      .first;
+                                                  final validFiles =
+                                                      pickedAttachment.files
+                                                          .where(
+                                                            (file) =>
+                                                                file.path !=
+                                                                    null &&
+                                                                file.size <=
+                                                                    5 *
+                                                                        1024 *
+                                                                        1024,
+                                                          )
+                                                          .toList();
 
-                                                  if (file.size >
-                                                      2 * 1024 * 1024) {
+                                                  if (validFiles.length !=
+                                                      pickedAttachment
+                                                          .files
+                                                          .length) {
                                                     if (mounted) {
                                                       HelperUtils.showSnackBarMessage(
                                                         context,
@@ -583,12 +617,13 @@ class _ChatScreenState extends State<ChatScreen>
                                                             .translate(context),
                                                       );
                                                     }
-                                                    return;
                                                   }
 
-                                                  if (mounted) {
+                                                  if (validFiles.isNotEmpty &&
+                                                      mounted) {
                                                     setState(() {
-                                                      messageAttachment = file;
+                                                      messageAttachments =
+                                                          validFiles;
                                                       showRecordButton = false;
                                                     });
                                                   }
@@ -596,7 +631,7 @@ class _ChatScreenState extends State<ChatScreen>
                                               } else {
                                                 if (mounted) {
                                                   setState(() {
-                                                    messageAttachment = null;
+                                                    messageAttachments.clear();
                                                     showRecordButton = true;
                                                   });
                                                 }
@@ -616,7 +651,7 @@ class _ChatScreenState extends State<ChatScreen>
                                               }
                                             }
                                           },
-                                          icon: messageAttachment != null
+                                          icon: messageAttachments.isNotEmpty
                                               ? const Icon(Icons.close)
                                               : Transform.rotate(
                                                   angle: -3.14 / 5.0,
@@ -695,43 +730,95 @@ class _ChatScreenState extends State<ChatScreen>
                                         showDeleteButton.value = false;
                                         //if file is selected then user can send message without text
                                         if (controller.text.trim().isEmpty &&
-                                            messageAttachment == null)
+                                            messageAttachments.isEmpty) {
                                           return;
+                                        }
                                         //This is adding Chat widget in stream with BlocProvider , because we will need to do api process to store chat message to server, when it will be added to list it's initState method will be called
 
-                                        ChatMessageHandler.add(
-                                          BlocProvider(
-                                            key: ValueKey(
-                                              DateTime.now().toString(),
-                                            ),
-                                            create: (context) =>
-                                                SendMessageCubit(),
-                                            child: ChatMessage(
+                                        final typedMessage = controller.text
+                                            .trim();
+
+                                        if (messageAttachments.isEmpty) {
+                                          ChatMessageHandler.add(
+                                            BlocProvider(
                                               key: ValueKey(
                                                 DateTime.now().toString(),
                                               ),
-                                              message: controller.text,
-                                              senderId: int.parse(
-                                                HiveUtils.getUserId()!,
+                                              create: (context) =>
+                                                  SendMessageCubit(),
+                                              child: ChatMessage(
+                                                key: ValueKey(
+                                                  DateTime.now().toString(),
+                                                ),
+                                                message: typedMessage,
+                                                senderId: int.parse(
+                                                  HiveUtils.getUserId()!,
+                                                ),
+                                                createdAt: DateTime.now()
+                                                    .toString(),
+                                                isSentNow: true,
+                                                updatedAt: DateTime.now()
+                                                    .toString(),
+                                                audio: "",
+                                                file: "",
+                                                itemOfferId: widget.itemOfferId,
                                               ),
-                                              createdAt: DateTime.now()
-                                                  .toString(),
-                                              isSentNow: true,
-                                              updatedAt: DateTime.now()
-                                                  .toString(),
-                                              audio: "",
-                                              file: messageAttachment != null
-                                                  ? messageAttachment?.path
-                                                  : "",
-                                              itemOfferId: widget.itemOfferId,
                                             ),
-                                          ),
-                                        );
+                                          );
 
-                                        totalMessageCount++;
-                                        controller.text = "";
-                                        messageAttachment = null;
-                                        setState(() {});
+                                          totalMessageCount++;
+                                        } else {
+                                          for (
+                                            int i = 0;
+                                            i < messageAttachments.length;
+                                            i++
+                                          ) {
+                                            final attachment =
+                                                messageAttachments[i];
+
+                                            ChatMessageHandler.add(
+                                              BlocProvider(
+                                                key: ValueKey(
+                                                  '${DateTime.now()}_$i',
+                                                ),
+                                                create: (context) =>
+                                                    SendMessageCubit(),
+                                                child: ChatMessage(
+                                                  key: ValueKey(
+                                                    '${DateTime.now()}_$i',
+                                                  ),
+                                                  message:
+                                                      i == 0 &&
+                                                          typedMessage
+                                                              .isNotEmpty
+                                                      ? typedMessage
+                                                      : "[File]",
+                                                  senderId: int.parse(
+                                                    HiveUtils.getUserId()!,
+                                                  ),
+                                                  createdAt: DateTime.now()
+                                                      .toString(),
+                                                  isSentNow: true,
+                                                  updatedAt: DateTime.now()
+                                                      .toString(),
+                                                  audio: "",
+                                                  file: attachment.path ?? "",
+                                                  itemOfferId:
+                                                      widget.itemOfferId,
+                                                ),
+                                              ),
+                                            );
+
+                                            totalMessageCount++;
+                                          }
+                                        }
+
+                                        controller.clear();
+                                        messageAttachments.clear();
+
+                                        setState(() {
+                                          showRecordButton = true;
+                                        });
                                       },
                                       child: CircleAvatar(
                                         radius: 20,

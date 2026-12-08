@@ -40,6 +40,7 @@ class SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
+
     _initializeVideo();
     context.read<FetchSystemSettingsCubit>().fetchSettings();
 
@@ -47,6 +48,7 @@ class SplashScreenState extends State<SplashScreen> {
       if (!mounted) return;
 
       final isConnected = !result.contains(ConnectivityResult.none);
+
       setState(() => hasInternet = isConnected);
 
       if (isConnected) {
@@ -63,10 +65,13 @@ class SplashScreenState extends State<SplashScreen> {
     try {
       await _videoController.initialize();
       await _videoController.setLooping(false);
+
       _videoController.addListener(_handleVideoProgress);
 
       if (!mounted) return;
+
       setState(() => _isVideoReady = true);
+
       await _videoController.play();
     } catch (error) {
       debugPrint('Failed to play splash video: $error');
@@ -76,6 +81,7 @@ class SplashScreenState extends State<SplashScreen> {
 
   void _handleVideoProgress() {
     final value = _videoController.value;
+
     if (!value.isInitialized || value.duration == Duration.zero) return;
 
     if (value.position >= value.duration && !_isVideoCompleted) {
@@ -85,6 +91,7 @@ class SplashScreenState extends State<SplashScreen> {
 
   void _markVideoCompleted() {
     if (_isVideoCompleted || !mounted) return;
+
     _isVideoCompleted = true;
     _navigateCheck();
   }
@@ -92,8 +99,10 @@ class SplashScreenState extends State<SplashScreen> {
   @override
   void dispose() {
     _subscription.cancel();
+
     _videoController.removeListener(_handleVideoProgress);
     _videoController.dispose();
+
     super.dispose();
   }
 
@@ -137,10 +146,12 @@ class SplashScreenState extends State<SplashScreen> {
                 listener: (context, state) {
                   if (state is FetchLanguageSuccess) {
                     final map = state.toMap();
+
                     map['data'] = map['file_name'];
                     map.remove('file_name');
 
                     HiveUtils.storeLanguage(map);
+
                     context.read<LanguageCubit>().changeLanguages(map);
                   }
                 },
@@ -159,6 +170,7 @@ class SplashScreenState extends State<SplashScreen> {
                     }
 
                     context.read<FetchCurrenciesCubit>().fetchCurrencies();
+
                     _isSettingsLoaded = true;
                     _navigateCheck();
                   } else if (state is FetchSystemSettingsFailure) {
@@ -203,6 +215,7 @@ class _SplashVideo extends StatelessWidget {
     }
 
     final videoSize = controller.value.size;
+
     return SizedBox.expand(
       child: FittedBox(
         fit: BoxFit.cover,

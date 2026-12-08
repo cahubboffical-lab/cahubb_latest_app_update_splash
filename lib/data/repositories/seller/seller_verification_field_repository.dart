@@ -8,7 +8,9 @@ class SellerVerificationFieldRepository {
       Map<String, dynamic> parameters = {};
 
       Map<String, dynamic> response = await Api.get(
-          url: Api.getVerificationFieldApi, queryParameters: parameters);
+        url: Api.getVerificationFieldApi,
+        queryParameters: parameters,
+      );
 
       List<VerificationFieldModel> modelList = (response['data'] as List)
           .map((e) => VerificationFieldModel.fromMap(e))
@@ -20,11 +22,14 @@ class SellerVerificationFieldRepository {
     }
   }
 
-  Future<Map> sendVerificationField(
-      {required Map<String, dynamic> data}) async {
+  Future<Map> sendVerificationField({
+    required Map<String, dynamic> data,
+  }) async {
     try {
-      Map response =
-          await Api.post(url: Api.sendVerificationRequestApi, parameter: data);
+      Map response = await Api.post(
+        url: Api.sendVerificationRequestApi,
+        parameter: data,
+      );
 
       return response;
     } catch (e) {
@@ -37,10 +42,13 @@ class SellerVerificationFieldRepository {
       Map<String, dynamic> parameters = {};
 
       Map<String, dynamic> response = await Api.get(
-          url: Api.getVerificationRequestApi, queryParameters: parameters);
+        url: Api.getVerificationRequestApi,
+        queryParameters: parameters,
+      );
 
-      VerificationRequestModel model =
-          VerificationRequestModel.fromJson(response['data']);
+      VerificationRequestModel model = VerificationRequestModel.fromJson(
+        response['data'],
+      );
 
       return model;
     } catch (e) {

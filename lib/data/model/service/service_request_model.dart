@@ -35,6 +35,9 @@ class ServiceRequestPayload {
     required this.visitEndTime,
     this.servicePackageId,
     this.registrationArea,
+    this.paymentMethod,
+    this.paymentMobile,
+    this.inspectionLocationType,
   });
 
   final ServiceRequestType type;
@@ -47,6 +50,9 @@ class ServiceRequestPayload {
   final String carVariant;
   final String carCondition;
   final String? registrationArea;
+  final String? paymentMethod;
+  final String? paymentMobile;
+  final String? inspectionLocationType;
   final String visitArea;
   final String visitDate;
   final String visitStartTime;
@@ -64,6 +70,13 @@ class ServiceRequestPayload {
       'car_condition': carCondition,
       if (type == ServiceRequestType.sellForMe)
         'registration_area': registrationArea,
+      if (type == ServiceRequestType.carInspection && paymentMethod != null)
+        'payment_method': paymentMethod,
+      if (type == ServiceRequestType.carInspection && paymentMobile != null)
+        'payment_mobile': paymentMobile,
+      if (type == ServiceRequestType.carInspection)
+        'inspection_location_type':
+            inspectionLocationType ?? 'customer_location',
       'visit_area': visitArea.trim(),
       'visit_date': visitDate,
       'visit_start_time': visitStartTime,

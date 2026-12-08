@@ -34,10 +34,7 @@ class FlowShaderState extends State<FlowShader>
   @override
   void initState() {
     super.initState();
-    controller = AnimationController(
-      vsync: this,
-      duration: widget.duration,
-    );
+    controller = AnimationController(vsync: this, duration: widget.duration);
     final TweenSequenceItem seqbw = TweenSequenceItem(
       tween: ColorTween(
         begin: widget.flowColors.last,
@@ -81,11 +78,7 @@ class FlowShaderState extends State<FlowShader>
     return ShaderMask(
       shaderCallback: (rect) {
         return LinearGradient(
-          colors: [
-            animation3.value,
-            animation2.value,
-            animation1.value,
-          ],
+          colors: [animation3.value, animation2.value, animation1.value],
           begin: widget.direction == Axis.horizontal
               ? Alignment.centerLeft
               : Alignment.topCenter,

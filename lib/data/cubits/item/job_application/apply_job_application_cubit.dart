@@ -29,8 +29,10 @@ class ApplyJobApplicationCubit extends Cubit<ApplyJobApplicationState> {
     try {
       emit(ApplyJobApplicationInProgress());
 
-      dynamic response =
-          await _jobRepository.applyJobApplication(data, attachment);
+      dynamic response = await _jobRepository.applyJobApplication(
+        data,
+        attachment,
+      );
       emit(ApplyJobApplicationSuccess(response['message'], response['data']));
     } catch (e) {
       emit(ApplyJobApplicationFail(e.toString()));

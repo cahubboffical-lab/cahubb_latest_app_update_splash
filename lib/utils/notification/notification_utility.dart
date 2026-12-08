@@ -13,6 +13,7 @@ typedef NotificationActionCallback =
 
 enum NotificationType {
   notification,
+  engagementReminder,
   itemUpdate,
   itemEdit,
   chat,
@@ -32,6 +33,7 @@ class NotificationUtility {
 
   static final Map<String, NotificationType> _notificationTypeMap = {
     'notification': NotificationType.notification,
+    'engagement-reminder': NotificationType.engagementReminder,
     'item-update': NotificationType.itemUpdate,
     'item-edit': NotificationType.itemEdit,
     'chat': NotificationType.chat,
@@ -41,6 +43,22 @@ class NotificationUtility {
     'application-status': NotificationType.applicationStatus,
     'item-review': NotificationType.itemReview,
     'verifcation-request-update': NotificationType.verificationStatus,
+
+    // Approval/request aliases from backend modules.
+    // They use the existing generic notification flow and open Notifications.
+    'inspection-approved': NotificationType.notification,
+    'inspection-status': NotificationType.notification,
+    'car-inspection-approved': NotificationType.notification,
+    'car-inspection-status': NotificationType.notification,
+    'subscription-approved': NotificationType.notification,
+    'subscription-status': NotificationType.notification,
+    'package-approved': NotificationType.notification,
+    'package-status': NotificationType.notification,
+    'request-approved': NotificationType.notification,
+    'request-status': NotificationType.notification,
+    'item-approved': NotificationType.notification,
+    'ad-approved': NotificationType.notification,
+    'advertisement-approved': NotificationType.notification,
   };
 
   static Map<String, dynamic>? _pendingNotificationPayload;
@@ -93,7 +111,7 @@ class NotificationUtility {
     required NotificationActionCallback onForegroundNotificationTap,
   }) async {
     final hasInitialized = await _awesomeInstance.initialize(
-      'resource://mipmap/notification',
+      'resource://drawable/ic_stat_ca_hubb',
       [
         NotificationChannel(
           channelKey: _basicChannel,
@@ -139,6 +157,8 @@ class NotificationUtility {
 
     _awesomeInstance.createNotification(
       content: NotificationContent(
+        icon: 'resource://drawable/ic_stat_ca_hubb',
+        largeIcon: 'resource://mipmap/ic_launcher',
         id: DateTime.now().microsecondsSinceEpoch % 0x7FFFFFFF,
         channelKey: channel,
         title: message.notification?.title,

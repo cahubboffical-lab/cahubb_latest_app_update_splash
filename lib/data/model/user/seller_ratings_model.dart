@@ -6,8 +6,9 @@ class SellerRatingsModel {
 
   SellerRatingsModel.fromJson(Map<String, dynamic> json) {
     seller = json['seller'] != null ? Seller.fromJson(json['seller']) : null;
-    ratings =
-        json['ratings'] != null ? Ratings.fromJson(json['ratings']) : null;
+    ratings = json['ratings'] != null
+        ? Ratings.fromJson(json['ratings'])
+        : null;
   }
 
   Map<String, dynamic> toJson() {
@@ -77,11 +78,7 @@ class Ratings {
   List<UserRatings>? userRatings;
   int? total;
 
-  Ratings({
-    this.currentPage,
-    this.userRatings,
-    this.total,
-  });
+  Ratings({this.currentPage, this.userRatings, this.total});
 
   Ratings.fromJson(Map<String, dynamic> json) {
     currentPage = json['current_page'];
@@ -191,17 +188,12 @@ class UserRatings {
   }
 }
 
-
 class Buyer {
   int? id;
   String? name;
   String? profile;
 
-  Buyer({
-    this.id,
-    this.name,
-    this.profile,
-  });
+  Buyer({this.id, this.name, this.profile});
 
   Buyer.fromJson(Map<String, dynamic> json) {
     id = json['id'];

@@ -5,7 +5,6 @@ import 'dart:math';
 import 'package:eClassify/ui/screens/chat/chat_audio/audio_state.dart';
 import 'package:eClassify/ui/screens/chat/chat_audio/globals.dart';
 import 'package:eClassify/ui/screens/chat/chat_audio/widgets/flow_shader.dart';
-import 'package:eClassify/ui/screens/chat/chat_audio/widgets/lottie_animation.dart';
 import 'package:eClassify/ui/theme/theme.dart';
 import 'package:eClassify/utils/custom_text.dart';
 import 'package:eClassify/utils/extensions/extensions.dart';
@@ -46,12 +45,17 @@ class _RecordButtonState extends State<RecordButton> {
 
   DateTime? startTime;
   Timer? timer;
+  Timer? _waveformTimer;
+
+  final List<double> _waveLevels = List<double>.filled(22, 0.18);
   String recordDuration = "00:00";
   late AudioRecorder record;
 
   //final record = AudioRecorder();
 
   bool isLocked = false;
+  bool _isRecordingPaused = false;
+  DateTime? _pauseStartedAt;
   bool showLottie = false;
 
   @override
@@ -75,8 +79,9 @@ class _RecordButtonState extends State<RecordButton> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    timerWidth =
-        MediaQuery.of(context).size.width - 2 * ChatGlobals.defaultPadding - 4;
+    // Keep recorder controls compact so recording does not cover
+    // the whole message input field.
+    timerWidth = min(MediaQuery.of(context).size.width - 86, 280.0);
     timerAnimation =
         Tween<double>(
           begin: timerWidth + ChatGlobals.defaultPadding,
@@ -101,6 +106,8 @@ class _RecordButtonState extends State<RecordButton> {
     record.dispose();
     timer?.cancel();
     timer = null;
+    _waveformTimer?.cancel();
+    _waveformTimer = null;
     super.dispose();
   }
 
@@ -118,6 +125,12 @@ class _RecordButtonState extends State<RecordButton> {
 
   Widget _buildRecordingOverlay(BuildContext overlayContext) {
     final isRecording = timer?.isActive ?? false;
+
+    if (isRecording) {
+      _ensureWaveformRunning();
+    } else {
+      _stopWaveform();
+    }
     final textDirection = Directionality.of(context);
     final topEnd = AlignmentDirectional.topEnd.resolve(textDirection);
     final centerEnd = AlignmentDirectional.centerEnd.resolve(textDirection);
@@ -189,36 +202,264 @@ class _RecordButtonState extends State<RecordButton> {
     );
   }
 
+  void _ensureWaveformRunning() {
+    if (_waveformTimer?.isActive ?? false) return;
+
+    _waveformTimer = Timer.periodic(const Duration(milliseconds: 110), (
+      _,
+    ) async {
+      if (!mounted || !(timer?.isActive ?? false)) {
+        _stopWaveform();
+        return;
+      }
+
+      double level = 0.18;
+
+      try {
+        final amplitude = await record.getAmplitude();
+
+        // record package reports dB values roughly from -160 to 0.
+        level = ((amplitude.current + 55) / 55).clamp(0.12, 1.0);
+      } catch (_) {
+        // Small animation fallback if amplitude is unavailable.
+        final tick = DateTime.now().millisecondsSinceEpoch ~/ 110;
+        level = 0.22 + ((tick % 6) * 0.10);
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _waveLevels.removeAt(0);
+        _waveLevels.add(level);
+      });
+    });
+  }
+
+  void _stopWaveform() {
+    _waveformTimer?.cancel();
+    _waveformTimer = null;
+  }
+
+  Widget _liveWaveform({Color? color, int bars = 22}) {
+    final waveColor = color ?? context.color.territoryColor;
+
+    final values = _waveLevels.length > bars
+        ? _waveLevels.sublist(_waveLevels.length - bars)
+        : _waveLevels;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: values.map((level) {
+        final barHeight = 6.0 + (20.0 * level);
+
+        return Container(
+          width: 2.4,
+          height: barHeight,
+          decoration: BoxDecoration(
+            color: waveColor,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  void _restartRecordingClock() {
+    timer?.cancel();
+
+    if (_isRecordingPaused) return;
+
+    timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (!mounted || _isRecordingPaused || startTime == null) {
+        return;
+      }
+
+      final elapsed = DateTime.now().difference(startTime!);
+
+      final minutes = elapsed.inMinutes.toString().padLeft(2, '0');
+      final seconds = (elapsed.inSeconds % 60).toString().padLeft(2, '0');
+
+      final value = '$minutes:$seconds';
+
+      if (value != recordDuration) {
+        setState(() {
+          recordDuration = value;
+        });
+      }
+    });
+  }
+
+  Future<void> _toggleRecordingPause() async {
+    try {
+      if (_isRecordingPaused) {
+        final pausedAt = _pauseStartedAt;
+
+        if (pausedAt != null && startTime != null) {
+          final pausedDuration = DateTime.now().difference(pausedAt);
+
+          // Move start time forward so paused seconds are excluded.
+          startTime = startTime!.add(pausedDuration);
+        }
+
+        await record.resume();
+
+        if (!mounted) return;
+
+        setState(() {
+          _isRecordingPaused = false;
+          _pauseStartedAt = null;
+        });
+
+        _restartRecordingClock();
+        _ensureWaveformRunning();
+      } else {
+        await record.pause();
+
+        timer?.cancel();
+        timer = null;
+        _stopWaveform();
+
+        if (!mounted) return;
+
+        setState(() {
+          _isRecordingPaused = true;
+          _pauseStartedAt = DateTime.now();
+        });
+      }
+    } catch (_) {}
+  }
+
   Widget cancelSlider() {
-    return Container(
-      height: size,
-      width: timerWidth,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(ChatGlobals.borderRadius),
-        color: context.color.primaryColor,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 15),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        height: 50,
+        width: timerWidth,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: context.color.secondaryColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.red.withValues(alpha: 0.22)),
+        ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          mainAxisSize: MainAxisSize.min,
           children: [
-            showLottie ? const LottieAnimation() : CustomText(recordDuration),
-            FlowShader(
-              duration: const Duration(seconds: 3),
-              flowColors: [
-                context.color.territoryColor,
-                const Color(0xFF9E9E9E),
-              ],
-              child: Row(
-                children: [
-                  Icon(Icons.arrow_back_ios_new_sharp, size: 14),
-                  CustomText("slidetocancel".translate(context)),
-                  const SizedBox(width: 10),
-                ],
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: _isRecordingPaused ? Colors.orange : Colors.red,
+                shape: BoxShape.circle,
               ),
             ),
-            const SizedBox(width: size),
+            const SizedBox(width: 5),
+
+            SizedBox(
+              width: 56,
+              child: CustomText(
+                recordDuration,
+                maxLines: 1,
+                fontWeight: FontWeight.w700,
+                color: _isRecordingPaused ? Colors.orange : Colors.red,
+              ),
+            ),
+
+            const SizedBox(width: 4),
+
+            Expanded(
+              child: SizedBox(
+                height: 30,
+                child: _isRecordingPaused
+                    ? Center(
+                        child: CustomText(
+                          "Paused",
+                          fontSize: context.font.small,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.orange,
+                        ),
+                      )
+                    : _liveWaveform(
+                        color: context.color.territoryColor,
+                        bars: 12,
+                      ),
+              ),
+            ),
+
+            // PAUSE / RESUME
+            SizedBox(
+              width: 34,
+              height: 42,
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                tooltip: _isRecordingPaused
+                    ? "Resume recording"
+                    : "Pause recording",
+                onPressed: _toggleRecordingPause,
+                icon: Icon(
+                  _isRecordingPaused
+                      ? Icons.play_arrow_rounded
+                      : Icons.pause_rounded,
+                  size: 21,
+                  color: context.color.textDefaultColor,
+                ),
+              ),
+            ),
+
+            // DELETE / CANCEL
+            SizedBox(
+              width: 34,
+              height: 42,
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                tooltip: "Delete recording",
+                onPressed: () async {
+                  _stopWaveform();
+                  _isRecordingPaused = false;
+                  await _discardRecording();
+                },
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 21,
+                  color: Colors.red,
+                ),
+              ),
+            ),
+
+            // SEND
+            SizedBox(
+              width: 34,
+              height: 42,
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                tooltip: "Send recording",
+                onPressed: () async {
+                  _stopWaveform();
+
+                  if (_isRecordingPaused) {
+                    try {
+                      await record.resume();
+                    } catch (_) {}
+                  }
+
+                  _isRecordingPaused = false;
+
+                  await saveFile();
+
+                  if (mounted) {
+                    setState(() {
+                      isLocked = false;
+                      _isRecordingPaused = false;
+                      _pauseStartedAt = null;
+                    });
+                  }
+                },
+                icon: Icon(
+                  Icons.send_rounded,
+                  size: 21,
+                  color: context.color.territoryColor,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -226,38 +467,125 @@ class _RecordButtonState extends State<RecordButton> {
   }
 
   Widget timerLocked() {
-    return Container(
-      height: size,
-      width: timerWidth,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(ChatGlobals.borderRadius),
-        color: context.color.secondaryColor,
-      ),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 6, end: 6),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        height: 50,
+        width: timerWidth,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: context.color.secondaryColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.color.borderColor),
+        ),
         child: Row(
           children: [
-            IconButton(
-              tooltip: 'Discard recording',
-              onPressed: _discardRecording,
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
-            ),
-            Expanded(
-              child: CustomText(
-                recordDuration,
-                textAlign: TextAlign.center,
-                fontWeight: FontWeight.w600,
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: _isRecordingPaused ? Colors.orange : Colors.red,
+                shape: BoxShape.circle,
               ),
             ),
-            IconButton(
-              tooltip: 'Send recording',
-              onPressed: () async {
-                await saveFile();
-                if (mounted) setState(() => isLocked = false);
-              },
-              icon: Icon(
-                Icons.send_rounded,
-                color: context.color.territoryColor,
+            const SizedBox(width: 5),
+
+            SizedBox(
+              width: 56,
+              child: CustomText(
+                recordDuration,
+                maxLines: 1,
+                fontWeight: FontWeight.w700,
+                color: _isRecordingPaused ? Colors.orange : Colors.red,
+              ),
+            ),
+
+            const SizedBox(width: 4),
+
+            Expanded(
+              child: SizedBox(
+                height: 30,
+                child: _isRecordingPaused
+                    ? Center(
+                        child: CustomText(
+                          "Paused",
+                          fontSize: context.font.small,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.orange,
+                        ),
+                      )
+                    : _liveWaveform(
+                        color: context.color.territoryColor,
+                        bars: 12,
+                      ),
+              ),
+            ),
+
+            SizedBox(
+              width: 34,
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                tooltip: _isRecordingPaused
+                    ? "Resume recording"
+                    : "Pause recording",
+                onPressed: _toggleRecordingPause,
+                icon: Icon(
+                  _isRecordingPaused
+                      ? Icons.play_arrow_rounded
+                      : Icons.pause_rounded,
+                  size: 21,
+                ),
+              ),
+            ),
+
+            SizedBox(
+              width: 34,
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                tooltip: "Delete recording",
+                onPressed: () async {
+                  _stopWaveform();
+                  _isRecordingPaused = false;
+                  await _discardRecording();
+                },
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Colors.red,
+                  size: 21,
+                ),
+              ),
+            ),
+
+            SizedBox(
+              width: 34,
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                tooltip: "Send recording",
+                onPressed: () async {
+                  _stopWaveform();
+
+                  if (_isRecordingPaused) {
+                    try {
+                      await record.resume();
+                    } catch (_) {}
+                  }
+
+                  _isRecordingPaused = false;
+                  await saveFile();
+
+                  if (mounted) {
+                    setState(() {
+                      isLocked = false;
+                      _isRecordingPaused = false;
+                      _pauseStartedAt = null;
+                    });
+                  }
+                },
+                icon: Icon(
+                  Icons.send_rounded,
+                  color: context.color.territoryColor,
+                  size: 21,
+                ),
               ),
             ),
           ],

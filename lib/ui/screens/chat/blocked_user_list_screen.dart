@@ -50,14 +50,15 @@ class _BlockedUserListScreenState extends State<BlockedUserListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.color.backgroundColor,
-      appBar: UiUtils.buildAppBar(context,
-          showBackButton: true, title: "blockedUsers".translate(context)),
+      appBar: UiUtils.buildAppBar(
+        context,
+        showBackButton: true,
+        title: "blockedUsers".translate(context),
+      ),
       body: BlocBuilder<BlockedUsersListCubit, BlockedUsersListState>(
         builder: (context, state) {
           if (state is BlockedUsersListInProgress) {
-            return Center(
-              child: UiUtils.progress(),
-            );
+            return Center(child: UiUtils.progress());
           }
           if (state is BlockedUsersListFail) {
             return const SomethingWentWrong();
@@ -83,16 +84,21 @@ class _BlockedUserListScreenState extends State<BlockedUserListScreen> {
 
                       return Padding(
                         padding: EdgeInsets.symmetric(
-                            vertical: 0.0, horizontal: sidePadding),
+                          vertical: 0.0,
+                          horizontal: sidePadding,
+                        ),
                         child: Container(
-                            // height: 100,
-                            decoration: BoxDecoration(
-                                color: context.color.secondaryColor,
-                                border: Border.all(
-                                    color: context.color.borderColor,
-                                    width: 1.8),
-                                borderRadius: BorderRadius.circular(10)),
-                            child: userList(context, user)),
+                          // height: 100,
+                          decoration: BoxDecoration(
+                            color: context.color.secondaryColor,
+                            border: Border.all(
+                              color: context.color.borderColor,
+                              width: 1.8,
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: userList(context, user),
+                        ),
                       );
                     },
                   ),
@@ -109,8 +115,9 @@ class _BlockedUserListScreenState extends State<BlockedUserListScreen> {
 
   Widget userList(BuildContext context, BlockedUserModel user) {
     return BlocProvider(
-        create: (context) => UnblockUserCubit(),
-        child: Builder(builder: (context) {
+      create: (context) => UnblockUserCubit(),
+      child: Builder(
+        builder: (context) {
           return BlocListener<UnblockUserCubit, UnblockUserState>(
             listener: (context, unblockState) {
               if (unblockState is UnblockUserSuccess) {
@@ -119,7 +126,9 @@ class _BlockedUserListScreenState extends State<BlockedUserListScreen> {
                 HelperUtils.showSnackBarMessage(context, unblockState.message);
               } else if (unblockState is UnblockUserFail) {
                 HelperUtils.showSnackBarMessage(
-                    context, unblockState.error.toString());
+                  context,
+                  unblockState.error.toString(),
+                );
               }
             },
             child: InkWell(
@@ -137,8 +146,8 @@ class _BlockedUserListScreenState extends State<BlockedUserListScreen> {
                 if (unBlock == true) {
                   Future.delayed(Duration.zero, () {
                     context.read<UnblockUserCubit>().unBlockUser(
-                          blockUserId: user.id!,
-                        );
+                      blockUserId: user.id!,
+                    );
                   });
                 }
               },
@@ -151,28 +160,33 @@ class _BlockedUserListScreenState extends State<BlockedUserListScreen> {
                         if (user.profile == "" || user.profile == null) {
                           return;
                         }
-                        UiUtils.showFullScreenImage(context,
-                            provider:
-                                CachedNetworkImageProvider(user.profile!));
+                        UiUtils.showFullScreenImage(
+                          context,
+                          provider: CachedNetworkImageProvider(user.profile!),
+                        );
                       },
                       child: Container(
                         height: 40,
                         width: 40,
                         decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: Colors.white, width: 1)),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: Colors.white, width: 1),
+                        ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(18),
                           child: user.profile == "" || user.profile == null
                               ? CircleAvatar(
                                   radius: 18,
                                   backgroundColor: context.color.territoryColor,
-                                  child: SvgPicture.asset(AppIcons.profile,
-                                      height: 20,
-                                      width: 20,
-                                      colorFilter: ColorFilter.mode(
-                                          context.color.buttonColor,
-                                          BlendMode.srcIn)),
+                                  child: SvgPicture.asset(
+                                    AppIcons.profile,
+                                    height: 20,
+                                    width: 20,
+                                    colorFilter: ColorFilter.mode(
+                                      context.color.buttonColor,
+                                      BlendMode.srcIn,
+                                    ),
+                                  ),
                                 )
                               : CircleAvatar(
                                   radius: 15,
@@ -182,9 +196,7 @@ class _BlockedUserListScreenState extends State<BlockedUserListScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(
-                      width: 10,
-                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: CustomText(
                         user.name!,
@@ -192,12 +204,14 @@ class _BlockedUserListScreenState extends State<BlockedUserListScreen> {
                         fontSize: context.font.large,
                         fontWeight: FontWeight.bold,
                       ),
-                    )
+                    ),
                   ],
                 ),
               ),
             ),
           );
-        }));
+        },
+      ),
+    );
   }
 }

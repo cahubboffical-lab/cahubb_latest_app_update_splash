@@ -15,8 +15,10 @@ class JobRepository {
     parameters.addAll(data);
 
     if (attachment != null) {
-      MultipartFile image = await MultipartFile.fromFile(attachment.path,
-          filename: path.basename(attachment.path));
+      MultipartFile image = await MultipartFile.fromFile(
+        attachment.path,
+        filename: path.basename(attachment.path),
+      );
       parameters[Api.resume] = image;
     }
 
@@ -28,10 +30,11 @@ class JobRepository {
     return response;
   }
 
-  Future<DataOutput<JobApplication>> fetchApplications(
-      {int? page,
-      required int itemId,
-      required bool isMyJobApplications}) async {
+  Future<DataOutput<JobApplication>> fetchApplications({
+    int? page,
+    required int itemId,
+    required bool isMyJobApplications,
+  }) async {
     try {
       Map<String, dynamic> parameters = {
         if (page != null) Api.page: page,
@@ -58,13 +61,14 @@ class JobRepository {
     }
   }
 
-  Future<Map> changeJobApplicationStatus(
-      {required int jobId, required String status}) async {
-    Map response =
-        await Api.post(url: Api.updateJobApplicationsStatusApi, parameter: {
-      Api.status: status,
-      Api.jobId: jobId,
-    });
+  Future<Map> changeJobApplicationStatus({
+    required int jobId,
+    required String status,
+  }) async {
+    Map response = await Api.post(
+      url: Api.updateJobApplicationsStatusApi,
+      parameter: {Api.status: status, Api.jobId: jobId},
+    );
     return response;
   }
 }

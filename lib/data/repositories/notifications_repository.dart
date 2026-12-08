@@ -5,14 +5,15 @@ import 'package:eClassify/data/model/notification_model.dart';
 import 'package:eClassify/utils/api.dart';
 
 class NotificationsRepository {
-  Future<DataOutput<NotificationData>> fetchNotifications(
-      {required int page}) async {
+  Future<DataOutput<NotificationData>> fetchNotifications({
+    required int page,
+  }) async {
     try {
-      Map<String, dynamic> parameters = {
-        Api.page: page,
-      };
+      Map<String, dynamic> parameters = {Api.page: page};
       Map<String, dynamic> response = await Api.get(
-          url: Api.getNotificationListApi, queryParameters: parameters);
+        url: Api.getNotificationListApi,
+        queryParameters: parameters,
+      );
 
       List<NotificationData> modelList = (response['data']['data'] as List).map(
         (e) {
@@ -30,11 +31,11 @@ class NotificationsRepository {
 
   Future<NotificationData> fetchNotificationById({required String id}) async {
     try {
-      Map<String, dynamic> parameters = {
-        Api.id: id,
-      };
+      Map<String, dynamic> parameters = {Api.id: id};
       Map<String, dynamic> response = await Api.get(
-          url: Api.getNotificationListApi, queryParameters: parameters);
+        url: Api.getNotificationListApi,
+        queryParameters: parameters,
+      );
 
       return NotificationData.fromJson(response['data']);
     } catch (e, stack) {
